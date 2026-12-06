@@ -126,6 +126,7 @@ export function ChatInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={t("typeMessage")}
+        aria-label={t("typeMessage")}
         maxLength={1000}
         className="min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm"
       />

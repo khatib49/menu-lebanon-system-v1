@@ -1,4 +1,12 @@
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    /** HTTP status of the failed request (503 when a service such as the AI assistant is not set up). */
+    public status?: number,
+  ) {
+    super(message);
+  }
+}
 
 /** Small JSON fetch wrapper for the app's own API routes. */
 export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
@@ -10,7 +18,7 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new ApiError((data as { message?: string }).message ?? "Request failed");
+    throw new ApiError((data as { message?: string }).message ?? "Request failed", response.status);
   }
   return data as T;
 }
@@ -20,7 +28,7 @@ export async function upload<T>(path: string, form: FormData, method = "POST"): 
   const response = await fetch(path, { method, body: form, cache: "no-store" });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new ApiError((data as { message?: string }).message ?? "Upload failed");
+    throw new ApiError((data as { message?: string }).message ?? "Upload failed", response.status);
   }
   return data as T;
 }

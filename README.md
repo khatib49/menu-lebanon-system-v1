@@ -27,6 +27,16 @@ npm run dev        # http://localhost:3000
 - Guest demo: `/r/beit-beirut/t/3` (tables 3, 5 and 8 start with open bills)
 - Dashboard: `/dashboard/beit-beirut`
 
+## Tests
+
+The API tests (`tests/api.test.mjs`) drive a running server through ordering, the kitchen, every way to pay,
+reward codes, table service, uploads, the AI endpoints and every page. Data is kept in memory, so test a fresh server:
+
+```bash
+npm run build && npm start   # terminal 1
+npm test                     # terminal 2 (BASE_URL=http://localhost:3000 by default)
+```
+
 ## Customer retention
 
 - **Free appetizer offer:** the first time a guest opens the menu they are asked "Would you like a free appetizer on

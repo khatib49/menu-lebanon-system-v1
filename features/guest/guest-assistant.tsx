@@ -6,7 +6,7 @@ import { ChatBubble, ChatInput, StarterChips, ThinkingBubble, useScrollToBottom 
 import { DishPhoto } from "@/components/dish-photo";
 import { useLocale } from "@/components/locale-provider";
 import { Money } from "@/components/ui";
-import { api } from "@/lib/api-client";
+import { api, ApiError } from "@/lib/api-client";
 import type { ChatMessage, GuestAssistantReply } from "@/lib/assistant";
 import { useGuest } from "./guest-context";
 import { QuickAddButton } from "./quick-add";
@@ -73,7 +73,12 @@ export function GuestAssistant({ raised }: { raised: boolean }) {
     } catch (caught) {
       setMessages([
         ...history,
-        { role: "assistant", content: caught instanceof Error ? caught.message : t("aiUnavailable"), failed: true },
+        {
+          role: "assistant",
+          // Guests get a plain message when the assistant is not set up; server setup details are for the owner.
+          content: caught instanceof ApiError && caught.status !== 503 ? caught.message : t("aiUnavailable"),
+          failed: true,
+        },
       ]);
     } finally {
       setBusy(false);
