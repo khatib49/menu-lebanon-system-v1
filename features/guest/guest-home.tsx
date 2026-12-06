@@ -6,6 +6,8 @@ import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Logo, Money } from "@/components/ui";
 import { useGuest } from "./guest-context";
 import { OrderTracker } from "./order-tracker";
+import { RewardsCard } from "./rewards";
+import { ServicePanel } from "./service";
 
 export function GuestHome() {
   const { t, pick } = useLocale();
@@ -76,6 +78,8 @@ export function GuestHome() {
         </Link>
 
         <OrderTracker />
+        <ServicePanel />
+        <RewardsCard />
       </section>
 
       <footer className="mt-auto flex flex-col items-center gap-2 px-6 py-8 text-center text-xs text-muted">

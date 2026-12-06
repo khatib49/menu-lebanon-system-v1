@@ -2,6 +2,7 @@ import { defaultOptionIds } from "./menu";
 import { createDemoRestaurant } from "./seed";
 import type {
   Bill,
+  BillDiscount,
   BillLine,
   BillView,
   DashboardData,
@@ -12,21 +13,34 @@ import type {
   Payment,
   PaymentMethod,
   Restaurant,
+  Customer,
+  OutboxMessage,
   Review,
+  ServiceRequest,
   SplitMode,
+  TablePerson,
+  Voucher,
 } from "./types";
 
 /**
  * In-memory data store. It stands in for a real database in v1, so data
  * resets whenever the server restarts.
  */
-type Store = {
+export type Store = {
   restaurants: Map<string, Restaurant>;
   bills: Map<string, Bill>;
   orders: Order[];
   payments: Payment[];
   reviews: Review[];
   nextOrderNumber: number;
+  customers: Customer[];
+  vouchers: Voucher[];
+  messages: OutboxMessage[];
+  serviceRequests: ServiceRequest[];
+  /** People who joined the rewards programme at a table during the current visit. */
+  tablePeople: Map<string, TablePerson[]>;
+  /** Set once the sample customers have been generated (see lib/retention.ts). */
+  customersSeeded: boolean;
 };
 
 export class StoreError extends Error {
@@ -42,15 +56,15 @@ const globalForStore = globalThis as unknown as { __menuStore?: Store };
 
 export const roundMoney = (value: number): number => Math.round(value * 100) / 100;
 
-const newId = (prefix: string): string => `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
+export const newId = (prefix: string): string => `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
 
-const billKey = (slug: string, table: number): string => `${slug}:${table}`;
+export const billKey = (slug: string, table: number): string => `${slug}:${table}`;
 
 const orderTotal = (lines: OrderLine[]): number =>
   roundMoney(lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0));
 
 /** Small deterministic random generator so the sample history is the same on every start. */
-function createRandom(seed: number): () => number {
+export function createRandom(seed: number): () => number {
   let state = seed;
   return () => {
     state = (state + 0x6d2b79f5) | 0;
@@ -191,6 +205,12 @@ function seedStore(): Store {
     payments: [],
     reviews: [],
     nextOrderNumber: 1,
+    customers: [],
+    vouchers: [],
+    messages: [],
+    serviceRequests: [],
+    tablePeople: new Map(),
+    customersSeeded: false,
   };
 
   seedHistory(store, restaurant);
@@ -259,12 +279,13 @@ function createBill(table: number, guests = 1): Bill {
     status: "open",
     guests,
     lines: [],
+    discounts: [],
     payments: [],
     openedAt: new Date().toISOString(),
   };
 }
 
-function getStore(): Store {
+export function getStore(): Store {
   globalForStore.__menuStore ??= seedStore();
   return globalForStore.__menuStore;
 }
@@ -277,19 +298,39 @@ export function getRestaurant(slug: string): Restaurant {
   return restaurant;
 }
 
-function assertTable(restaurant: Restaurant, table: number): void {
+export function assertTable(restaurant: Restaurant, table: number): void {
   if (!Number.isInteger(table) || table < 1 || table > restaurant.tableCount) {
     throw new StoreError("Table not found", 404);
   }
 }
 
+/** Works out each reward discount against the dishes currently on the bill. */
+function priceDiscounts(bill: Bill, subtotal: number): BillDiscount[] {
+  const freeDish = (discount: BillDiscount): number => {
+    // A free dish that was cancelled no longer discounts anything.
+    const line = bill.lines.find((candidate) => candidate.id === discount.lineId);
+    return line ? Math.min(discount.amount ?? 0, line.unitPrice) : 0;
+  };
+  const freeTotal = bill.discounts.reduce((sum, discount) => sum + (discount.percent === undefined ? freeDish(discount) : 0), 0);
+  return bill.discounts.map((discount) =>
+    discount.percent !== undefined
+      ? // Percentages apply to what is left after free dishes.
+        { ...discount, amount: roundMoney(((subtotal - freeTotal) * discount.percent) / 100) }
+      : { ...discount, amount: freeDish(discount) },
+  );
+}
+
 export function summarizeBill(bill: Bill): BillView {
-  const total = roundMoney(bill.lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0));
+  const subtotal = roundMoney(bill.lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0));
+  const discounts = priceDiscounts(bill, subtotal);
+  const discount = roundMoney(Math.min(discounts.reduce((sum, entry) => sum + (entry.amount ?? 0), 0), subtotal));
+  const total = roundMoney(subtotal - discount);
   const paid = roundMoney(bill.payments.reduce((sum, payment) => sum + payment.amount, 0));
   const tips = roundMoney(bill.payments.reduce((sum, payment) => sum + payment.tip, 0));
   return {
     ...bill,
-    summary: { total, paid, tips, remaining: roundMoney(Math.max(total - paid, 0)) },
+    discounts,
+    summary: { subtotal, discount, total, paid, tips, remaining: roundMoney(Math.max(total - paid, 0)) },
   };
 }
 
@@ -538,6 +579,7 @@ export function clearTable(slug: string, table: number): void {
   const restaurant = getRestaurant(slug);
   assertTable(restaurant, table);
   getStore().bills.delete(billKey(slug, table));
+  getStore().tablePeople.delete(billKey(slug, table));
 }
 
 export function addReview(slug: string, table: number, rating: number, comment?: string): Review {
@@ -638,6 +680,10 @@ export function getDashboard(slug: string): DashboardData {
       )
       .sort((first, second) => first.createdAt.localeCompare(second.createdAt)),
     topItemsToday: summarizeItemSales(store.orders, restaurant, startOfDay).slice(0, 5),
+    serviceRequests: store.serviceRequests.filter(
+      (request) =>
+        request.status === "open" || (request.doneAt ?? "") >= new Date(Date.now() - 15 * 60 * 1000).toISOString(),
+    ),
     payments: store.payments.slice(0, 50),
     reviews: store.reviews.slice(0, 50),
     stats: {
@@ -647,6 +693,7 @@ export function getDashboard(slug: string): DashboardData {
       averageRating: ratings.length
         ? Math.round((ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length) * 10) / 10
         : null,
+      pendingMessages: store.messages.filter((message) => message.status === "pending").length,
       openTables: tables.filter((entry) => entry.bill?.status === "open").length,
       outstanding: roundMoney(
         tables.reduce((sum, entry) => sum + (entry.bill?.status === "open" ? entry.bill.summary.remaining : 0), 0),

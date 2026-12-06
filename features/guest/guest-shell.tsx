@@ -64,7 +64,7 @@ function NotFound() {
 }
 
 /** Sticky top bar for guest sub-pages. */
-export function GuestHeader({ title, backHref }: { title: string; backHref?: string }) {
+export function GuestHeader({ title, backHref, action }: { title: string; backHref?: string; action?: ReactNode }) {
   const { t, locale } = useLocale();
   const BackIcon = locale === "ar" ? ChevronRight : ChevronLeft;
   return (
@@ -79,6 +79,7 @@ export function GuestHeader({ title, backHref }: { title: string; backHref?: str
         </Link>
       ) : null}
       <h1 className="flex-1 truncate text-base font-bold">{title}</h1>
+      {action}
       <LanguageToggle />
     </header>
   );

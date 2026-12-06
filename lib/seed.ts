@@ -46,6 +46,14 @@ export function createDemoRestaurant(): Restaurant {
     vatPercent: 11,
     tipPresets: [0, 5, 10, 15],
     tableCount: 12,
+    rewards: {
+      appetizerCategoryIds: ["cold-mezze", "hot-mezze"],
+      dessertCategoryIds: ["desserts"],
+      validDays: 14,
+      extensionDays: 7,
+      birthdayWindowDays: 7,
+      friendPercent: 20,
+    },
     categories: [
       { id: "cold-mezze", name: { ar: "مازة باردة", en: "Cold mezze" } },
       { id: "hot-mezze", name: { ar: "مازة سخنة", en: "Hot mezze" } },

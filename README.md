@@ -27,6 +27,26 @@ npm run dev        # http://localhost:3000
 - Guest demo: `/r/beit-beirut/t/3` (tables 3, 5 and 8 start with open bills)
 - Dashboard: `/dashboard/beit-beirut`
 
+## Customer retention
+
+- **Free appetizer offer:** the first time a guest opens the menu they are asked "Would you like a free appetizer on
+  your next visit?". Yes → name, phone (WhatsApp), optional birthday and consent → a unique code, valid from the next
+  visit for 14 days. Several people at one table can join from the same phone.
+- **Extra week:** a code that runs out unused gets one extra week, and a reminder is queued for the customer.
+- **Birthdays:** a free dessert code from 7 days before to 7 days after the birthday, with a greeting; if it runs out
+  unused, the same reminder and extension apply.
+- **Bring a friend:** every member gets an invite link (`/r/<slug>/join?ref=<code>`). The friend joins and gets 20% off
+  when they come together; when the friend uses it, the member gets a 20% code for their next visit.
+- **Codes** are applied to the table's bill by the guest (home or bill page) or by staff (Customers page). A free dish
+  takes the priciest eligible dish off the bill; one percentage discount per bill.
+- **Table service:** call the waiter, ask for the bill, or order a birthday cake for someone at the table (people who
+  joined at the table are listed, birthdays first). Calls appear on top of every dashboard page until handled.
+- **Customers page:** members, their codes, birthdays, friends invited, code redemption and the messages to send.
+  Messages open WhatsApp with the text ready (`wa.me`); connect the WhatsApp Business API (or an SMS provider) to send
+  them automatically. The rules live in `restaurant.rewards` (`lib/seed.ts`), the logic in `lib/retention.ts`.
+
+Demo codes: `HUMMUS` (free appetizer), `FRIEND` (20% friend discount), `KNEFEH` (birthday dessert, table 8).
+
 ## AI assistants
 
 Both assistants call the Claude API (`lib/claude.ts`). Set a key before starting the server:

@@ -10,6 +10,7 @@ import { formatTime } from "@/lib/format";
 import type { TranslationKey } from "@/lib/i18n";
 import type { BillView, Payment, PaymentMethod, SplitMode } from "@/lib/types";
 import { useGuest } from "./guest-context";
+import { CodeInput } from "./rewards";
 import { GuestHeader } from "./guest-shell";
 
 const roundMoney = (value: number): number => Math.round(value * 100) / 100;
@@ -172,6 +173,19 @@ function BillStep({
           })}
         </ul>
         <div className="space-y-1.5 border-t border-sand px-5 py-4 text-sm">
+          {bill.discounts.length ? (
+            <>
+              <Row label={t("subtotal")} value={bill.summary.subtotal} />
+              {bill.discounts.map((discount) => (
+                <Row
+                  key={discount.id}
+                  label={`${pick(discount.label)}${discount.percent !== undefined ? ` (${discount.percent}%)` : ""}`}
+                  value={-(discount.amount ?? 0)}
+                  className="text-cedar"
+                />
+              ))}
+            </>
+          ) : null}
           <Row label={t("total")} value={total} />
           {paid > 0 ? <Row label={t("paid")} value={-paid} className="text-cedar" /> : null}
           <div className="flex items-center justify-between pt-1 text-base font-bold">
@@ -181,6 +195,13 @@ function BillStep({
           <p className="pt-1 text-xs text-muted">{t("vatIncluded")}</p>
         </div>
       </Card>
+
+      <details className="rounded-3xl border border-sand bg-white px-5 py-3">
+        <summary className="cursor-pointer text-sm font-semibold">{t("haveACode")}</summary>
+        <div className="pt-3">
+          <CodeInput />
+        </div>
+      </details>
 
       <section>
         <h2 className="mb-3 font-bold">{t("howToPay")}</h2>

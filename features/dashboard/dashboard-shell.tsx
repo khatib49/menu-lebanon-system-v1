@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, use, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { ChefHat, LayoutDashboard, QrCode, Sparkles, UtensilsCrossed } from "lucide-react";
+import { ChefHat, LayoutDashboard, QrCode, Sparkles, Users, UtensilsCrossed } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Logo, Spinner, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import type { DashboardData } from "@/lib/types";
+import { ServiceAlerts } from "./service-alerts";
 
 type DashboardContextValue = {
   slug: string;
@@ -55,6 +56,7 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
   const links = [
     { href: base, label: t("overview"), icon: LayoutDashboard, badge: 0 },
     { href: `${base}/orders`, label: t("orders"), icon: ChefHat, badge: newOrders },
+    { href: `${base}/customers`, label: t("customers"), icon: Users, badge: data?.stats.pendingMessages ?? 0 },
     { href: `${base}/assistant`, label: t("aiAssistant"), icon: Sparkles, badge: 0 },
     { href: `${base}/menu`, label: t("menu"), icon: UtensilsCrossed, badge: 0 },
     { href: `${base}/tables`, label: t("tablesAndQr"), icon: QrCode, badge: 0 },
@@ -101,7 +103,10 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
         {failed && !data ? (
           <p className="py-24 text-center text-muted">{t("somethingWrong")}</p>
         ) : data ? (
-          <DashboardContext.Provider value={{ slug, data, refresh }}>{children}</DashboardContext.Provider>
+          <DashboardContext.Provider value={{ slug, data, refresh }}>
+            <ServiceAlerts />
+            {children}
+          </DashboardContext.Provider>
         ) : (
           <Spinner />
         )}

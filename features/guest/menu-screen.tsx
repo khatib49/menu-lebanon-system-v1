@@ -15,6 +15,8 @@ import { useGuest } from "./guest-context";
 import { DishViewer } from "./dish-viewer";
 import { GuestHeader } from "./guest-shell";
 import { QuickAddButton } from "./quick-add";
+import { RewardsOfferPopup } from "./rewards";
+import { CallWaiterButton } from "./service";
 
 export function MenuScreen() {
   const { t, pick } = useLocale();
@@ -55,7 +57,8 @@ export function MenuScreen() {
 
   return (
     <main className="flex flex-1 flex-col pb-28">
-      <GuestHeader title={pick(restaurant.name)} backHref={basePath} />
+      <GuestHeader title={pick(restaurant.name)} backHref={basePath} action={<CallWaiterButton />} />
+      <RewardsOfferPopup />
 
       <div className="sticky top-[61px] z-10 space-y-3 bg-cream/95 px-4 pb-3 pt-3 backdrop-blur">
         <div className="flex gap-2">
