@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { RotateCcw, Sparkles, X } from "lucide-react";
 import { ChatBubble, ChatInput, StarterChips, ThinkingBubble, useScrollToBottom } from "@/components/chat";
+import { DishPhoto } from "@/components/dish-photo";
 import { useLocale } from "@/components/locale-provider";
 import { Money } from "@/components/ui";
 import { api } from "@/lib/api-client";
@@ -31,7 +32,7 @@ export function SuggestedItems({ itemIds }: { itemIds: string[] }) {
     <div className="space-y-2">
       {items.map((item) => (
         <div key={item.id} className="flex items-center gap-3 rounded-2xl border border-sand bg-white p-2.5 text-ink">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sand/60 text-2xl">{item.emoji}</span>
+          <DishPhoto item={item} emojiClassName="text-2xl" className="size-12 shrink-0 rounded-xl" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold">{pick(item.name)}</span>
             <Money value={item.price} showLbp={false} className="text-xs text-muted" />

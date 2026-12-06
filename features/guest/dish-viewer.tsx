@@ -4,7 +4,6 @@ import { Box, ScanLine, X } from "lucide-react";
 import { DishModel } from "@/components/model-viewer";
 import { useLocale } from "@/components/locale-provider";
 import { Money } from "@/components/ui";
-import { modelUrl } from "@/lib/models";
 import type { MenuItem } from "@/lib/types";
 import { useGuest } from "./guest-context";
 import { QuickAddButton } from "./quick-add";
@@ -27,7 +26,14 @@ export function DishViewer({ item, onClose }: { item: MenuItem; onClose: () => v
           </button>
         </div>
 
-        <DishModel src={modelUrl(item)} alt={pick(item.name)} ar className="block min-h-0 w-full flex-1">
+        <DishModel
+          src={item.model3d?.glb ?? ""}
+          iosSrc={item.model3d?.usdz}
+          poster={item.photo?.url}
+          alt={pick(item.name)}
+          ar
+          className="block min-h-0 w-full flex-1"
+        >
           <button
             slot="ar-button"
             type="button"

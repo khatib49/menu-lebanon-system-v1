@@ -298,6 +298,32 @@ const dictionary = {
   cakeCall: { ar: "قالب عيد ميلاد لـ", en: "birthday cake for" },
   discount: { ar: "خصم", en: "Discount" },
   subtotal: { ar: "المجموع قبل الخصم", en: "Subtotal" },
+  photo: { ar: "صورة", en: "Photo" },
+  uploadPhoto: { ar: "حمّل صورة", en: "Upload photo" },
+  changePhoto: { ar: "غيّر الصورة", en: "Change photo" },
+  model3d: { ar: "مجسّم 3D", en: "3D scan" },
+  uploadModel: { ar: "حمّل GLB", en: "Upload GLB" },
+  uploadUsdz: { ar: "حمّل USDZ (آيفون)", en: "Upload USDZ (iPhone)" },
+  remove: { ar: "احذف", en: "Remove" },
+  uploading: { ar: "عم يتحمّل…", en: "Uploading…" },
+  noModel: { ar: "ما في مجسّم بعد", en: "No 3D scan yet" },
+  scanGuideTitle: { ar: "كيف تعمل مجسّم 3D حقيقي لطبق؟", en: "How to make a real 3D scan of a dish" },
+  scanGuide1: {
+    ar: "حط الطبق عطاولة بضو طبيعي، بلا ضو مباشر ولا انعكاسات.",
+    en: "Put the dish on a table in soft, even light: no direct sun, no reflections.",
+  },
+  scanGuide2: {
+    ar: "صوّره بتطبيق مسح 3D (Polycam، KIRI Engine، Luma أو Reality Composer عالآيفون): لفّ حوالي الطبق 3 لفّات على 3 ارتفاعات.",
+    en: "Scan it with a 3D scanning app (Polycam, KIRI Engine, Luma, or Reality Composer on iPhone): walk around it 3 times at 3 heights.",
+  },
+  scanGuide3: {
+    ar: "صدّر الملف بصيغة GLB (ومعه USDZ للآيفون إذا موجود) بالحجم الحقيقي، وحمّلو هون.",
+    en: "Export GLB (and USDZ for iPhone if offered) at real size, and upload it here.",
+  },
+  scanGuide4: {
+    ar: "حاول يكون الملف أقل من 10 ميغا ليفتح بسرعة على تلفونات الزباين.",
+    en: "Keep the file under 10 MB so it opens fast on guests' phones.",
+  },
   language: { ar: "English", en: "العربية" },
 } satisfies Record<string, Record<Locale, string>>;
 

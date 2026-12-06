@@ -17,26 +17,17 @@ export type ModifierGroup = {
   options: ModifierOption[];
 };
 
-/** Shape family used to build a dish's 3D model. */
-export type DishKind =
-  | "dip"
-  | "salad"
-  | "balls"
-  | "fries"
-  | "pastries"
-  | "flatbread"
-  | "skewers"
-  | "wrap"
-  | "cake"
-  | "pudding"
-  | "glass"
-  | "coffee";
+/** Where a photo comes from, for licences that require credit. */
+export type MediaCredit = { author: string; license: string; source: string };
 
-export type DishModel = {
-  kind: DishKind;
-  /** Main food colour, then an accent colour (hex). */
-  colors: [string, string];
-};
+export type DishPhoto = { url: string; credit?: MediaCredit };
+
+/**
+ * A real 3D scan of the dish (e.g. Polycam, Luma, KIRI or Apple Object Capture), at real size.
+ * `glb` is shown in the browser and Android AR; `usdz` (optional) is used by iPhone AR Quick Look,
+ * otherwise the phone converts the GLB itself.
+ */
+export type DishModel3d = { glb: string; usdz?: string };
 
 export type MenuItem = {
   id: string;
@@ -46,7 +37,9 @@ export type MenuItem = {
   ingredients: LocalizedText;
   price: number;
   emoji: string;
-  model: DishModel;
+  /** Real photo of the dish, shown in the menu. */
+  photo?: DishPhoto;
+  model3d?: DishModel3d;
   available: boolean;
   popular?: boolean;
   tags?: Array<"vegetarian" | "spicy" | "gluten-free" | "nuts">;

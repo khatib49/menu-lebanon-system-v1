@@ -7,6 +7,7 @@ import type {
   BillView,
   DashboardData,
   ItemSales,
+  MenuItem,
   Order,
   OrderLine,
   OrderStatus,
@@ -620,6 +621,28 @@ export function updateMenuItem(
     item.price = price;
   }
   return restaurant;
+}
+
+/** Sets or removes a dish's photo or 3D scan. Removing the GLB also removes the USDZ that goes with it. */
+export function setItemMedia(slug: string, itemId: string, kind: "photo" | "glb" | "usdz", url: string | undefined): MenuItem {
+  const restaurant = getRestaurant(slug);
+  const item = restaurant.items.find((candidate) => candidate.id === itemId);
+  if (!item) {
+    throw new StoreError("Item not found", 404);
+  }
+  if (kind === "photo") {
+    item.photo = url ? { url } : undefined;
+  } else if (kind === "glb") {
+    item.model3d = url ? { ...item.model3d, glb: url } : undefined;
+  } else {
+    if (url && !item.model3d) {
+      throw new StoreError("Upload the GLB model first");
+    }
+    if (item.model3d) {
+      item.model3d = { ...item.model3d, usdz: url };
+    }
+  }
+  return item;
 }
 
 /** Everything the analytics and the owner assistant read: orders, payments and reviews. */

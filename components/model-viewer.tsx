@@ -28,6 +28,10 @@ export function useModelViewerReady(): boolean {
 
 type DishModelProps = {
   src: string;
+  /** USDZ for iPhone AR Quick Look; without it the phone converts the GLB itself. */
+  iosSrc?: string;
+  /** Image shown while the model loads. */
+  poster?: string;
   alt: string;
   className?: string;
   /** Show the AR button and let the dish be placed on a real table at real size. */
@@ -38,7 +42,7 @@ type DishModelProps = {
 };
 
 /** Rotatable 3D dish. With `ar`, phones can place it on the table through the camera. */
-export function DishModel({ src, alt, className, ar = false, autoRotate = true, lazy = false, children }: DishModelProps) {
+export function DishModel({ src, iosSrc, poster, alt, className, ar = false, autoRotate = true, lazy = false, children }: DishModelProps) {
   const ready = useModelViewerReady();
   if (!ready) {
     return <div className={className} />;
@@ -46,6 +50,8 @@ export function DishModel({ src, alt, className, ar = false, autoRotate = true, 
   return (
     <model-viewer
       src={src}
+      ios-src={iosSrc}
+      poster={poster}
       alt={alt}
       className={className}
       camera-controls
@@ -57,7 +63,8 @@ export function DishModel({ src, alt, className, ar = false, autoRotate = true, 
       max-camera-orbit="auto 85deg auto"
       shadow-intensity={1}
       shadow-softness={0.8}
-      exposure={1.05}
+      exposure={1}
+      environment-image="neutral"
       interaction-prompt="none"
       touch-action="pan-y"
       loading={lazy ? "lazy" : "auto"}

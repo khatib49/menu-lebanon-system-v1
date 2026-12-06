@@ -14,3 +14,13 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
   }
   return data as T;
 }
+
+/** Sends a file to the app's own API (multipart form). */
+export async function upload<T>(path: string, form: FormData, method = "POST"): Promise<T> {
+  const response = await fetch(path, { method, body: form, cache: "no-store" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new ApiError((data as { message?: string }).message ?? "Upload failed");
+  }
+  return data as T;
+}

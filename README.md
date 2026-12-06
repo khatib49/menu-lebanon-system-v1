@@ -59,12 +59,19 @@ Without it the assistants answer "not configured" and the rest of the app works 
 The owner assistant gets a sales snapshot built in `lib/analytics.ts`; the guest assistant gets the menu, the
 ingredients, the cart and the table's orders (`lib/assistant.ts`).
 
-## 3D dishes and AR
+## Dish photos, 3D and AR
 
-`public/models/<item-id>.glb` holds one model per dish, shown with `<model-viewer>`. The current models are generated
-placeholders at real size (`npm run models`). Replace a file with a real scan of the dish (same file name) to upgrade it.
-AR opens on phones (Android Scene Viewer / WebXR, iPhone Quick Look) once the site is served over HTTPS.
-Set `NEXT_PUBLIC_MODEL_BASE` to load models from a CDN.
+- Every dish shows a **real photo**. Upload the restaurant's own photos per dish in **Dashboard → Menu** (JPG/PNG/WebP).
+  The sample photos come from Wikimedia Commons and are credited under each photo (`lib/dish-media.ts`).
+- The **3D menu** only lists dishes with a real 3D model. For the most realistic result, scan the actual dish with a
+  3D scanning app (Polycam, KIRI Engine, Luma, or Reality Composer / Object Capture on iPhone), export **GLB**
+  (and **USDZ** for iPhone, optional) at real size, and upload it in **Dashboard → Menu**.
+- For flat, round dishes a quick option is to build a 3D plate from a top-down photo:
+  `python3 scripts/photo-dish-model.py photo.jpg public/models/<id>.glb --center 0.5,0.5 --radius 0.45 --diameter 0.27`.
+- **AR** ("See it on your table") opens on phones (Android Scene Viewer / WebXR, iPhone Quick Look) once the site is
+  served over HTTPS, and places the dish at its real size.
+- Uploads are saved on the server's disk (`.data/media`, see `lib/media.ts`); use object storage when running more
+  than one server.
 
 ## Stack
 

@@ -6,8 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "models": "node scripts/generate-dish-models.mts"
+    "lint": "eslint"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

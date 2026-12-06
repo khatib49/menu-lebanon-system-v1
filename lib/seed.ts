@@ -1,3 +1,4 @@
+import { dishMedia } from "./dish-media";
 import type { ModifierGroup, Restaurant } from "./types";
 
 const spiceLevel: ModifierGroup = {
@@ -37,7 +38,7 @@ const portion: ModifierGroup = {
 
 /** Demo restaurant used until a real backend is connected. */
 export function createDemoRestaurant(): Restaurant {
-  return {
+  const restaurant: Restaurant = {
     slug: "beit-beirut",
     name: { ar: "بيت بيروت", en: "Beit Beirut" },
     tagline: { ar: "مطبخ لبناني بيتي", en: "Lebanese home kitchen" },
@@ -72,7 +73,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "حمص، طحينة، حامض، ثوم، زيت زيتون", en: "chickpeas, tahini, lemon juice, garlic, olive oil" },
         price: 5,
         emoji: "🥣",
-        model: { kind: "dip", colors: ["#e8cf9a", "#7a8b2f"] },
         available: true,
         popular: true,
         tags: ["vegetarian", "gluten-free"],
@@ -85,7 +85,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "بقدونس، برغل، بندورة، بصل، نعنع، حامض، زيت زيتون", en: "parsley, bulgur wheat, tomato, onion, mint, lemon juice, olive oil" },
         price: 6,
         emoji: "🥗",
-        model: { kind: "salad", colors: ["#3f8f3a", "#d94a3a"] },
         available: true,
         popular: true,
         tags: ["vegetarian"],
@@ -98,7 +97,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "خس، بندورة، خيار، فجل، خبز محمص، سماق، دبس رمان", en: "lettuce, tomato, cucumber, radish, toasted pita, sumac, pomegranate molasses" },
         price: 6,
         emoji: "🥬",
-        model: { kind: "salad", colors: ["#6aa84f", "#c9a15c"] },
         available: true,
         tags: ["vegetarian"],
       },
@@ -110,7 +108,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "باذنجان مشوي، طحينة، لبن، ثوم، حامض", en: "roasted eggplant, tahini, yoghurt, garlic, lemon juice" },
         price: 5.5,
         emoji: "🍆",
-        model: { kind: "dip", colors: ["#c9b28a", "#8a2c4a"] },
         available: true,
         tags: ["vegetarian", "gluten-free"],
       },
@@ -122,7 +119,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "برغل، لحم غنم مفروم، بصل، صنوبر، بهارات", en: "bulgur wheat, minced lamb, onion, pine nuts, seven spices" },
         price: 7,
         emoji: "🧆",
-        model: { kind: "balls", colors: ["#8b5a2b", "#5a3a1a"] },
         available: true,
         popular: true,
         tags: ["nuts"],
@@ -135,7 +131,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "بطاطا، كزبرة، ثوم، فليفلة حارة، حامض", en: "potatoes, coriander, garlic, chili, lemon juice" },
         price: 5,
         emoji: "🥔",
-        model: { kind: "fries", colors: ["#e3b04b", "#3b7a2a"] },
         available: true,
         tags: ["vegetarian", "spicy"],
         modifierGroups: [spiceLevel],
@@ -148,7 +143,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "عجين، جبنة عكاوي، بقدونس", en: "pastry dough, akkawi cheese, parsley" },
         price: 6,
         emoji: "🥟",
-        model: { kind: "pastries", colors: ["#d9a35b", "#f1e1b0"] },
         available: true,
         tags: ["vegetarian"],
       },
@@ -160,7 +154,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "عجين، زعتر، سمسم، سماق، زيت زيتون", en: "dough, thyme, sesame, sumac, olive oil" },
         price: 3,
         emoji: "🫓",
-        model: { kind: "flatbread", colors: ["#d8b277", "#4f5a24"] },
         available: true,
         popular: true,
         tags: ["vegetarian"],
@@ -173,7 +166,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "عجين، جبنة عكاوي، قشقوان", en: "dough, akkawi cheese, kashkaval cheese" },
         price: 4.5,
         emoji: "🧀",
-        model: { kind: "flatbread", colors: ["#d8b277", "#f3e3a2"] },
         available: true,
         tags: ["vegetarian"],
       },
@@ -185,7 +177,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "عجين، لحم مفروم، بندورة، بصل، دبس رمان", en: "dough, minced meat, tomato, onion, pomegranate molasses" },
         price: 5,
         emoji: "🍕",
-        model: { kind: "flatbread", colors: ["#d8b277", "#9a3b24"] },
         available: true,
       },
       {
@@ -196,7 +187,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "دجاج، كفتة، لحم غنم، بطاطا، ثوم، خبز", en: "chicken, kafta, lamb, fries, garlic sauce, bread" },
         price: 18,
         emoji: "🍢",
-        model: { kind: "skewers", colors: ["#9b5a2c", "#c97a3a"] },
         available: true,
         popular: true,
         modifierGroups: [portion],
@@ -209,7 +199,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "صدر دجاج، لبن، ثوم، حامض، بهارات", en: "chicken breast, yoghurt, garlic, lemon, spices" },
         price: 13,
         emoji: "🍗",
-        model: { kind: "skewers", colors: ["#e0a45a", "#f2d79b"] },
         available: true,
         modifierGroups: [portion],
       },
@@ -221,7 +210,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "لحم مفروم، بقدونس، بصل، بهارات", en: "minced beef and lamb, parsley, onion, spices" },
         price: 14,
         emoji: "🥩",
-        model: { kind: "skewers", colors: ["#7c4524", "#4c8c3a"] },
         available: true,
       },
       {
@@ -232,7 +220,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "دجاج متبل، خبز، ثوم، كبيس، بطاطا", en: "marinated chicken, pita, garlic sauce, pickles, fries" },
         price: 5,
         emoji: "🌯",
-        model: { kind: "wrap", colors: ["#e6c58f", "#c98b48"] },
         available: true,
         popular: true,
         modifierGroups: [sandwichExtras],
@@ -245,7 +232,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "فلافل (حمص وفول)، طحينة، بندورة، بقدونس، كبيس", en: "falafel (chickpeas and fava beans), tahini, tomato, parsley, pickles" },
         price: 3.5,
         emoji: "🥙",
-        model: { kind: "wrap", colors: ["#e6c58f", "#6b4a22"] },
         available: true,
         tags: ["vegetarian"],
         modifierGroups: [sandwichExtras],
@@ -258,7 +244,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "سميد، جبنة عكاوي، قطر، كعكة بالسمسم", en: "semolina, akkawi cheese, sugar syrup, sesame bread" },
         price: 5,
         emoji: "🍰",
-        model: { kind: "cake", colors: ["#e8782a", "#f4ead2"] },
         available: true,
         popular: true,
       },
@@ -270,7 +255,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "حليب، نشاء، سكر، ماء الزهر، فستق حلبي", en: "milk, starch, sugar, orange blossom water, pistachio" },
         price: 4,
         emoji: "🍮",
-        model: { kind: "pudding", colors: ["#f6efe2", "#8bb24a"] },
         available: true,
         tags: ["nuts", "gluten-free"],
       },
@@ -282,7 +266,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "حامض، سكر، نعنع، ثلج", en: "lemon, sugar, mint, ice" },
         price: 3.5,
         emoji: "🍋",
-        model: { kind: "glass", colors: ["#f2e27a", "#4caf50"] },
         available: true,
       },
       {
@@ -293,7 +276,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "دبس تمر، عنب، ماء الورد، صنوبر، زبيب", en: "date and grape molasses, rose water, pine nuts, raisins" },
         price: 4,
         emoji: "🥤",
-        model: { kind: "glass", colors: ["#5a2a1a", "#e9d8a6"] },
         available: true,
         tags: ["nuts"],
       },
@@ -305,7 +287,6 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "لبن، ماء، ملح", en: "yoghurt, water, salt" },
         price: 2,
         emoji: "🥛",
-        model: { kind: "glass", colors: ["#f7f5ef", "#9cc08c"] },
         available: true,
       },
       {
@@ -316,9 +297,11 @@ export function createDemoRestaurant(): Restaurant {
         ingredients: { ar: "بن عربي، هال، سكر حسب الطلب", en: "Arabic coffee, cardamom, sugar on request" },
         price: 2.5,
         emoji: "☕",
-        model: { kind: "coffee", colors: ["#3b2416", "#f3efe6"] },
         available: true,
       },
     ],
   };
+  // Real photos (and 3D plates made from them) for the sample dishes; see lib/dish-media.ts.
+  restaurant.items = restaurant.items.map((item) => ({ ...item, ...dishMedia[item.id] }));
+  return restaurant;
 }

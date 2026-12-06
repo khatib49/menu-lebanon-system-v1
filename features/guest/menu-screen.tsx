@@ -4,10 +4,10 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Box, CheckCircle2, List, Minus, Plus, Search, ShoppingBag, Sparkles, X } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
+import { DishPhoto, PhotoCredit } from "@/components/dish-photo";
 import { DishModel } from "@/components/model-viewer";
 import { Button, Money, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
-import { modelUrl } from "@/lib/models";
 import type { GuestAssistantReply } from "@/lib/assistant";
 import type { BillView, MenuItem } from "@/lib/types";
 import { GuestAssistant, SuggestedItems } from "./guest-assistant";
@@ -26,7 +26,7 @@ export function MenuScreen() {
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [viewerItem, setViewerItem] = useState<MenuItem | null>(null);
-  const [view, setView] = useState<"list" | "3d">("list");
+  const [viewMode, setView] = useState<"list" | "3d">("list");
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const normalizedQuery = query.trim().toLowerCase();
@@ -46,6 +46,11 @@ export function MenuScreen() {
         .filter((section) => section.items.length > 0),
     [restaurant, normalizedQuery],
   );
+
+  // The 3D menu only lists dishes with a real 3D scan.
+  const has3d = restaurant.items.some((item) => item.model3d);
+  const view = has3d ? viewMode : "list";
+  const visibleSections = view === "3d" ? sections.map((section) => ({ ...section, items: section.items.filter((item) => item.model3d) })).filter((section) => section.items.length > 0) : sections;
 
   const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const cartTotal = cart.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
@@ -71,6 +76,7 @@ export function MenuScreen() {
               className="w-full bg-transparent text-sm outline-none"
             />
           </label>
+          {has3d ? (
           <div className="flex shrink-0 rounded-2xl border border-sand bg-white p-1" role="group">
             {(
               [
@@ -93,6 +99,7 @@ export function MenuScreen() {
               </button>
             ))}
           </div>
+          ) : null}
         </div>
         <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
           {restaurant.categories.map((category) => (
@@ -112,8 +119,8 @@ export function MenuScreen() {
       </div>
 
       <div className="space-y-8 px-4 pt-2">
-        {sections.length === 0 ? <p className="py-16 text-center text-muted">{t("noResults")}</p> : null}
-        {sections.map(({ category, items }) => (
+        {visibleSections.length === 0 ? <p className="py-16 text-center text-muted">{t("noResults")}</p> : null}
+        {visibleSections.map(({ category, items }) => (
           <section
             key={category.id}
             ref={(element) => {
@@ -193,19 +200,21 @@ function MenuItemRow({ item, onSelect, onView3d }: { item: MenuItem; onSelect: (
           onClick={onSelect}
           disabled={!item.available}
           aria-label={pick(item.name)}
-          className="grid size-20 place-items-center rounded-2xl bg-sand/60 text-4xl"
+          className="block overflow-hidden rounded-2xl"
         >
-          {item.emoji}
+          <DishPhoto item={item} className="block size-24 rounded-2xl" />
         </button>
-        <button
-          type="button"
-          onClick={onView3d}
-          aria-label={`${t("view3d")}: ${pick(item.name)}`}
-          className="absolute inset-x-0 -bottom-1.5 mx-auto inline-flex w-fit items-center gap-0.5 rounded-full bg-ink px-2 py-0.5 text-[10px] font-bold text-white shadow"
-        >
-          <Box className="size-3" />
-          3D
-        </button>
+        {item.model3d ? (
+          <button
+            type="button"
+            onClick={onView3d}
+            aria-label={`${t("view3d")}: ${pick(item.name)}`}
+            className="absolute inset-x-0 -bottom-1.5 mx-auto inline-flex w-fit items-center gap-0.5 rounded-full bg-ink px-2 py-0.5 text-[10px] font-bold text-white shadow"
+          >
+            <Box className="size-3" />
+            3D
+          </button>
+        ) : null}
       </span>
       <button
         type="button"
@@ -226,7 +235,7 @@ function MenuItemRow({ item, onSelect, onView3d }: { item: MenuItem; onSelect: (
       <Money
         value={item.price}
         rate={restaurant.lbpRate}
-        className="pointer-events-none absolute bottom-3 start-[6.75rem] text-sm font-bold"
+        className="pointer-events-none absolute bottom-3 start-[7.75rem] text-sm font-bold"
       />
       <QuickAddButton item={item} className="absolute bottom-3 end-3" />
     </div>
@@ -238,7 +247,9 @@ function Dish3dCard({ item, onOpen }: { item: MenuItem; onOpen: () => void }) {
   return (
     <div className={cn("overflow-hidden rounded-3xl border border-sand bg-white shadow-sm", !item.available && "opacity-55")}>
       <button type="button" onClick={onOpen} aria-label={pick(item.name)} className="block w-full bg-gradient-to-b from-sand/70 to-white">
-        <DishModel src={modelUrl(item)} alt={pick(item.name)} lazy className="pointer-events-none block aspect-square w-full" />
+        {item.model3d ? (
+          <DishModel src={item.model3d.glb} poster={item.photo?.url} alt={pick(item.name)} lazy className="pointer-events-none block aspect-square w-full" />
+        ) : null}
       </button>
       <div className="space-y-2 p-3">
         <p className="truncate text-sm font-semibold">{pick(item.name)}</p>
@@ -322,20 +333,28 @@ function ItemSheet({ item, onClose, onView3d }: { item: MenuItem; onClose: () =>
 
   return (
     <Sheet onClose={onClose}>
+      {item.photo ? (
+        <div className="-mx-5 -mt-5 mb-4">
+          <DishPhoto item={item} eager className="block aspect-[4/3] w-full rounded-t-[2rem]" />
+          <PhotoCredit item={item} className="px-5 pt-1" />
+        </div>
+      ) : null}
       <div className="flex items-start gap-4">
-        <span className="grid size-20 shrink-0 place-items-center rounded-2xl bg-sand/60 text-5xl">{item.emoji}</span>
+        {item.photo ? null : <DishPhoto item={item} emojiClassName="text-5xl" className="size-20 shrink-0 rounded-2xl" />}
         <div className="flex-1">
           <h3 className="text-xl font-bold">{pick(item.name)}</h3>
           <p className="mt-1 text-sm text-muted">{pick(item.description)}</p>
           <p className="mt-1 text-xs text-muted">{pick(item.ingredients)}</p>
-          <button
-            type="button"
-            onClick={onView3d}
-            className="mt-2 inline-flex items-center gap-1 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-white"
-          >
-            <Box className="size-3.5" />
-            {t("view3d")}
-          </button>
+          {item.model3d ? (
+            <button
+              type="button"
+              onClick={onView3d}
+              className="mt-2 inline-flex items-center gap-1 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-white"
+            >
+              <Box className="size-3.5" />
+              {t("view3d")}
+            </button>
+          ) : null}
           {item.tags?.length ? (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {item.tags.map((tag) => (
@@ -514,7 +533,7 @@ function CartSheet({ onClose }: { onClose: () => void }) {
             .filter((option) => line.optionIds.includes(option.id));
           return (
             <li key={line.key} className="flex items-center gap-3 py-3">
-              <span className="text-2xl">{item?.emoji}</span>
+              {item ? <DishPhoto item={item} emojiClassName="text-2xl" className="size-11 shrink-0 rounded-xl" /> : null}
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{item ? pick(item.name) : line.itemId}</p>
                 {options.length || line.note ? (
