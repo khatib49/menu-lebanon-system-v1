@@ -62,8 +62,8 @@ export function OverviewScreen() {
         </div>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-3">
-        <section className="xl:col-span-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <section className="min-w-0 xl:col-span-2">
           <h2 className="mb-3 text-lg font-bold">{t("recentPayments")}</h2>
           <Card className="overflow-x-auto p-0">
             {data.payments.length === 0 ? (
