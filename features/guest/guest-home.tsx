@@ -5,6 +5,7 @@ import { BookOpen, CreditCard, MapPin, Receipt } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Logo, Money } from "@/components/ui";
 import { useGuest } from "./guest-context";
+import { OrderTracker } from "./order-tracker";
 
 export function GuestHome() {
   const { t, pick } = useLocale();
@@ -73,6 +74,8 @@ export function GuestHome() {
           </span>
           <span className="flex-1 font-semibold">{t("payBill")}</span>
         </Link>
+
+        <OrderTracker />
       </section>
 
       <footer className="mt-auto flex flex-col items-center gap-2 px-6 py-8 text-center text-xs text-muted">

@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "@/lib/api-client";
-import type { BillView, Restaurant } from "@/lib/types";
+import type { BillView, Order, Restaurant } from "@/lib/types";
 
 export type CartLine = {
   key: string;
@@ -21,6 +21,9 @@ type GuestContextValue = {
   bill: BillView | null | undefined;
   refreshBill: () => Promise<void>;
   setBill: (bill: BillView | null) => void;
+  /** Kitchen orders placed on the table's current bill, newest first. */
+  orders: Order[];
+  refreshOrders: () => Promise<void>;
   cart: CartLine[];
   addToCart: (line: Omit<CartLine, "key">) => void;
   changeQuantity: (key: string, delta: number) => void;
@@ -49,16 +52,27 @@ export function GuestProvider({
     return stored ? (JSON.parse(stored) as CartLine[]) : [];
   });
 
+  const [orders, setOrders] = useState<Order[]>([]);
+
+  const refreshOrders = useCallback(async () => {
+    const data = await api<{ orders: Order[] }>(`/api/restaurants/${slug}/tables/${table}/orders`);
+    setOrders(data.orders);
+  }, [slug, table]);
+
   const refreshBill = useCallback(async () => {
     const data = await api<{ bill: BillView | null }>(`/api/restaurants/${slug}/tables/${table}/bill`);
     setBill(data.bill);
   }, [slug, table]);
 
   useEffect(() => {
-    const poll = () =>
+    const poll = () => {
       api<{ bill: BillView | null }>(`/api/restaurants/${slug}/tables/${table}/bill`)
         .then((data) => setBill(data.bill))
         .catch(() => undefined);
+      api<{ orders: Order[] }>(`/api/restaurants/${slug}/tables/${table}/orders`)
+        .then((data) => setOrders(data.orders))
+        .catch(() => undefined);
+    };
     poll();
     const interval = window.setInterval(poll, 5000);
     return () => window.clearInterval(interval);
@@ -83,6 +97,8 @@ export function GuestProvider({
       bill,
       refreshBill,
       setBill,
+      orders,
+      refreshOrders,
       cart,
       basePath: `/r/${slug}/t/${table}`,
       addToCart: (line) =>
@@ -104,7 +120,7 @@ export function GuestProvider({
         ),
       clearCart: () => updateCart(() => []),
     }),
-    [slug, table, restaurant, bill, refreshBill, cart, updateCart],
+    [slug, table, restaurant, bill, refreshBill, orders, refreshOrders, cart, updateCart],
   );
 
   return <GuestContext.Provider value={value}>{children}</GuestContext.Provider>;

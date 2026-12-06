@@ -81,7 +81,7 @@ export function OverviewScreen() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-sand">
-                  {data.payments.map((payment) => (
+                  {data.payments.slice(0, 12).map((payment) => (
                     <tr key={payment.id}>
                       <td className="px-4 py-3 tabular-nums" dir="ltr">
                         {formatTime(payment.createdAt, "en")}
@@ -103,11 +103,36 @@ export function OverviewScreen() {
           </Card>
         </section>
 
-        <section>
+        <section className="min-w-0 space-y-6">
+          <div>
+            <h2 className="mb-3 text-lg font-bold">{t("topSellersToday")}</h2>
+            <Card className="space-y-3 p-4">
+              {data.topItemsToday.length === 0 ? <p className="text-center text-sm text-muted">—</p> : null}
+              {data.topItemsToday.map((entry) => (
+                <div key={entry.itemId} className="flex items-center gap-3 text-sm">
+                  <span className="text-xl">{entry.emoji}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{pick(entry.name)}</span>
+                    <span
+                      className="mt-1 block h-1.5 rounded-full bg-cedar"
+                      style={{ width: `${(entry.quantity / data.topItemsToday[0].quantity) * 100}%` }}
+                    />
+                  </span>
+                  <span className="text-end tabular-nums">
+                    <span className="block font-semibold">{entry.quantity}</span>
+                    <span className="block text-xs text-muted" dir="ltr">
+                      {formatUsd(entry.revenue)}
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </Card>
+          </div>
+          <div>
           <h2 className="mb-3 text-lg font-bold">{t("reviews")}</h2>
           <Card className="divide-y divide-sand p-0">
             {data.reviews.length === 0 ? <p className="p-8 text-center text-sm text-muted">{t("noReviews")}</p> : null}
-            {data.reviews.map((review) => (
+            {data.reviews.slice(0, 8).map((review) => (
               <div key={review.id} className="space-y-1 p-4">
                 <div className="flex items-center justify-between text-xs text-muted">
                   <span>
@@ -122,6 +147,7 @@ export function OverviewScreen() {
               </div>
             ))}
           </Card>
+          </div>
         </section>
       </div>
     </div>

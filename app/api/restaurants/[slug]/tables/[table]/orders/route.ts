@@ -1,10 +1,15 @@
 import { handle } from "@/lib/api-handler";
-import { addOrder } from "@/lib/store";
+import { addOrder, getTableOrders } from "@/lib/store";
+
+export async function GET(_request: Request, context: RouteContext<"/api/restaurants/[slug]/tables/[table]/orders">) {
+  const { slug, table } = await context.params;
+  return handle(() => ({ orders: getTableOrders(slug, Number(table)) }));
+}
 
 export async function POST(request: Request, context: RouteContext<"/api/restaurants/[slug]/tables/[table]/orders">) {
   const { slug, table } = await context.params;
   return handle(async () => {
     const body = (await request.json()) as { lines?: unknown };
-    return { bill: addOrder(slug, Number(table), Array.isArray(body.lines) ? body.lines : []) };
+    return addOrder(slug, Number(table), Array.isArray(body.lines) ? body.lines : []);
   });
 }

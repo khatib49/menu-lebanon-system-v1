@@ -17,13 +17,36 @@ export type ModifierGroup = {
   options: ModifierOption[];
 };
 
+/** Shape family used to build a dish's 3D model. */
+export type DishKind =
+  | "dip"
+  | "salad"
+  | "balls"
+  | "fries"
+  | "pastries"
+  | "flatbread"
+  | "skewers"
+  | "wrap"
+  | "cake"
+  | "pudding"
+  | "glass"
+  | "coffee";
+
+export type DishModel = {
+  kind: DishKind;
+  /** Main food colour, then an accent colour (hex). */
+  colors: [string, string];
+};
+
 export type MenuItem = {
   id: string;
   categoryId: string;
   name: LocalizedText;
   description: LocalizedText;
+  ingredients: LocalizedText;
   price: number;
   emoji: string;
+  model: DishModel;
   available: boolean;
   popular?: boolean;
   tags?: Array<"vegetarian" | "spicy" | "gluten-free" | "nuts">;
@@ -52,6 +75,7 @@ export type Restaurant = {
 
 export type BillLine = {
   id: string;
+  orderId: string;
   itemId: string;
   name: LocalizedText;
   modifiers: LocalizedText[];
@@ -60,6 +84,28 @@ export type BillLine = {
   paidQuantity: number;
   note?: string;
   orderedAt: string;
+};
+
+export type OrderStatus = "new" | "preparing" | "ready" | "served" | "cancelled";
+
+export type OrderLine = {
+  itemId: string;
+  name: LocalizedText;
+  modifiers: LocalizedText[];
+  unitPrice: number;
+  quantity: number;
+  note?: string;
+};
+
+export type Order = {
+  id: string;
+  number: number;
+  table: number;
+  status: OrderStatus;
+  lines: OrderLine[];
+  total: number;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type SplitMode = "full" | "equal" | "items" | "custom";
@@ -111,9 +157,20 @@ export type TableState = {
   bill: BillView | null;
 };
 
+export type ItemSales = {
+  itemId: string;
+  name: LocalizedText;
+  emoji: string;
+  quantity: number;
+  revenue: number;
+};
+
 export type DashboardData = {
   restaurant: Restaurant;
   tables: TableState[];
+  /** Orders the kitchen still has to handle, plus ones served in the last hour. */
+  orders: Order[];
+  topItemsToday: ItemSales[];
   payments: Payment[];
   reviews: Review[];
   stats: {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, use, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { LayoutDashboard, QrCode, UtensilsCrossed } from "lucide-react";
+import { ChefHat, LayoutDashboard, QrCode, Sparkles, UtensilsCrossed } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Logo, Spinner, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
@@ -51,10 +51,13 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
   }, [slug]);
 
   const base = `/dashboard/${slug}`;
+  const newOrders = data?.orders.filter((order) => order.status === "new").length ?? 0;
   const links = [
-    { href: base, label: t("overview"), icon: LayoutDashboard },
-    { href: `${base}/menu`, label: t("menu"), icon: UtensilsCrossed },
-    { href: `${base}/tables`, label: t("tablesAndQr"), icon: QrCode },
+    { href: base, label: t("overview"), icon: LayoutDashboard, badge: 0 },
+    { href: `${base}/orders`, label: t("orders"), icon: ChefHat, badge: newOrders },
+    { href: `${base}/assistant`, label: t("aiAssistant"), icon: Sparkles, badge: 0 },
+    { href: `${base}/menu`, label: t("menu"), icon: UtensilsCrossed, badge: 0 },
+    { href: `${base}/tables`, label: t("tablesAndQr"), icon: QrCode, badge: 0 },
   ];
 
   return (
@@ -73,7 +76,7 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
           </div>
         ) : null}
         <nav className="flex gap-1 overflow-x-auto lg:flex-col">
-          {links.map(({ href, label, icon: Icon }) => (
+          {links.map(({ href, label, icon: Icon, badge }) => (
             <Link
               key={href}
               href={href}
@@ -83,7 +86,12 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
               )}
             >
               <Icon className="size-4" />
-              {label}
+              <span className="flex-1">{label}</span>
+              {badge > 0 ? (
+                <span className="grid min-w-5 place-items-center rounded-full bg-terracotta px-1.5 text-[11px] font-bold text-white">
+                  {badge}
+                </span>
+              ) : null}
             </Link>
           ))}
         </nav>
