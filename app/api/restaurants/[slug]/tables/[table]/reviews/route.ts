@@ -1,0 +1,10 @@
+import { handle } from "@/lib/api-handler";
+import { addReview } from "@/lib/store";
+
+export async function POST(request: Request, context: RouteContext<"/api/restaurants/[slug]/tables/[table]/reviews">) {
+  const { slug, table } = await context.params;
+  return handle(async () => {
+    const body = (await request.json()) as { rating?: number; comment?: string };
+    return addReview(slug, Number(table), Number(body.rating), body.comment);
+  });
+}

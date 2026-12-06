@@ -1,0 +1,119 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { api } from "@/lib/api-client";
+import type { BillView, Restaurant } from "@/lib/types";
+
+export type CartLine = {
+  key: string;
+  itemId: string;
+  quantity: number;
+  optionIds: string[];
+  note?: string;
+  unitPrice: number;
+};
+
+type GuestContextValue = {
+  slug: string;
+  table: number;
+  restaurant: Restaurant;
+  /** `undefined` while loading, `null` when the table has no bill. */
+  bill: BillView | null | undefined;
+  refreshBill: () => Promise<void>;
+  setBill: (bill: BillView | null) => void;
+  cart: CartLine[];
+  addToCart: (line: Omit<CartLine, "key">) => void;
+  changeQuantity: (key: string, delta: number) => void;
+  clearCart: () => void;
+  basePath: string;
+};
+
+const GuestContext = createContext<GuestContextValue | null>(null);
+
+export function GuestProvider({
+  slug,
+  table,
+  restaurant,
+  children,
+}: {
+  slug: string;
+  table: number;
+  restaurant: Restaurant;
+  children: ReactNode;
+}) {
+  const [bill, setBill] = useState<BillView | null | undefined>(undefined);
+  const cartKey = `tawla-cart:${slug}:${table}`;
+  // The provider only mounts in the browser (after the restaurant loads), so reading storage here is safe.
+  const [cart, setCart] = useState<CartLine[]>(() => {
+    const stored = typeof window === "undefined" ? null : window.sessionStorage.getItem(cartKey);
+    return stored ? (JSON.parse(stored) as CartLine[]) : [];
+  });
+
+  const refreshBill = useCallback(async () => {
+    const data = await api<{ bill: BillView | null }>(`/api/restaurants/${slug}/tables/${table}/bill`);
+    setBill(data.bill);
+  }, [slug, table]);
+
+  useEffect(() => {
+    const poll = () =>
+      api<{ bill: BillView | null }>(`/api/restaurants/${slug}/tables/${table}/bill`)
+        .then((data) => setBill(data.bill))
+        .catch(() => undefined);
+    poll();
+    const interval = window.setInterval(poll, 5000);
+    return () => window.clearInterval(interval);
+  }, [slug, table]);
+
+  const updateCart = useCallback(
+    (update: (lines: CartLine[]) => CartLine[]) => {
+      setCart((current) => {
+        const next = update(current);
+        window.sessionStorage.setItem(cartKey, JSON.stringify(next));
+        return next;
+      });
+    },
+    [cartKey],
+  );
+
+  const value = useMemo<GuestContextValue>(
+    () => ({
+      slug,
+      table,
+      restaurant,
+      bill,
+      refreshBill,
+      setBill,
+      cart,
+      basePath: `/r/${slug}/t/${table}`,
+      addToCart: (line) =>
+        updateCart((lines) => {
+          const key = `${line.itemId}|${[...line.optionIds].sort().join(",")}|${line.note ?? ""}`;
+          const existing = lines.find((candidate) => candidate.key === key);
+          if (existing) {
+            return lines.map((candidate) =>
+              candidate.key === key ? { ...candidate, quantity: candidate.quantity + line.quantity } : candidate,
+            );
+          }
+          return [...lines, { ...line, key }];
+        }),
+      changeQuantity: (key, delta) =>
+        updateCart((lines) =>
+          lines
+            .map((line) => (line.key === key ? { ...line, quantity: line.quantity + delta } : line))
+            .filter((line) => line.quantity > 0),
+        ),
+      clearCart: () => updateCart(() => []),
+    }),
+    [slug, table, restaurant, bill, refreshBill, cart, updateCart],
+  );
+
+  return <GuestContext.Provider value={value}>{children}</GuestContext.Provider>;
+}
+
+export function useGuest(): GuestContextValue {
+  const context = useContext(GuestContext);
+  if (!context) {
+    throw new Error("useGuest must be used inside GuestProvider");
+  }
+  return context;
+}

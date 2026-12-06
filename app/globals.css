@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #faf6ef;
+  --color-sand: #efe6d6;
+  --color-ink: #1d2320;
+  --color-muted: #6b716c;
+  --color-cedar: #1f6f4a;
+  --color-cedar-dark: #16543a;
+  --color-cedar-soft: #e3f0e8;
+  --color-terracotta: #c8553d;
+  --color-terracotta-soft: #f8e4de;
+  --color-gold: #d9a441;
+  --font-sans: "Segoe UI", "Noto Sans Arabic", "Noto Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+
+html,
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
