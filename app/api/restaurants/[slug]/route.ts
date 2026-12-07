@@ -1,7 +1,8 @@
 import { handle } from "@/lib/api-handler";
-import { getRestaurant } from "@/lib/store";
+import { publicEntity } from "@/lib/store";
 
+/** The business as guests see it, with what its plan allows. */
 export async function GET(_request: Request, context: RouteContext<"/api/restaurants/[slug]">) {
   const { slug } = await context.params;
-  return handle(() => getRestaurant(slug));
+  return handle(() => publicEntity(slug));
 }

@@ -1,5 +1,7 @@
-import { defaultOptionIds } from "./menu";
-import { createDemoRestaurant } from "./seed";
+import { defaultOptionIds, unitPriceFor } from "./menu";
+import { demoOwnerPassword, hashPassword } from "./password";
+import { accessFor, addDaysIso, addPeriod, createDefaultPlans } from "./platform";
+import { createDemoRestaurant, createSampleEntities } from "./seed";
 import type {
   Bill,
   BillDiscount,
@@ -16,6 +18,10 @@ import type {
   Restaurant,
   Customer,
   OutboxMessage,
+  EntityAccount,
+  FeatureKey,
+  Plan,
+  PublicEntity,
   Review,
   ServiceRequest,
   SplitMode,
@@ -24,11 +30,14 @@ import type {
 } from "./types";
 
 /**
- * In-memory data store. It stands in for a real database in v1, so data
- * resets whenever the server restarts.
+ * One business's data: its menu (`entity`), account and everything that happens there.
+ * Each business has its own, so one owner never sees another's orders, payments or customers.
  */
 export type Store = {
-  restaurants: Map<string, Restaurant>;
+  entity: Restaurant;
+  account: EntityAccount;
+  /** Owner sign-in (see lib/auth.ts). */
+  login: { email: string; passwordHash: string };
   bills: Map<string, Bill>;
   orders: Order[];
   payments: Payment[];
@@ -53,7 +62,16 @@ export class StoreError extends Error {
   }
 }
 
-const globalForStore = globalThis as unknown as { __menuStore?: Store };
+/**
+ * In-memory platform data: every business and the subscription plans. It stands in for a real
+ * database in v1, so data resets whenever the server restarts.
+ */
+export type Platform = {
+  venues: Map<string, Store>;
+  plans: Plan[];
+};
+
+const globalForStore = globalThis as unknown as { __tawlaPlatform?: Platform };
 
 export const roundMoney = (value: number): number => Math.round(value * 100) / 100;
 
@@ -197,10 +215,12 @@ function seedHistory(store: Store, restaurant: Restaurant): void {
   store.reviews.sort((first, second) => second.createdAt.localeCompare(first.createdAt));
 }
 
-function seedStore(): Store {
-  const restaurant = createDemoRestaurant();
-  const store: Store = {
-    restaurants: new Map([[restaurant.slug, restaurant]]),
+/** Empty data for a new business. */
+export function createVenue(entity: Restaurant, account: EntityAccount, login: Store["login"]): Store {
+  return {
+    entity,
+    account,
+    login,
     bills: new Map(),
     orders: [],
     payments: [],
@@ -213,6 +233,35 @@ function seedStore(): Store {
     tablePeople: new Map(),
     customersSeeded: false,
   };
+}
+
+function seedStore(): Store {
+  const restaurant = createDemoRestaurant();
+  const now = new Date();
+  const store = createVenue(
+    restaurant,
+    {
+      owner: { name: "Rami Haddad", email: "owner@beitbeirut.demo", phone: "+96170000001" },
+      subscription: {
+        planId: "premium",
+        cycle: "yearly",
+        status: "active",
+        startedAt: addDaysIso(now, -120),
+        currentPeriodEnd: addPeriod(new Date(addDaysIso(now, -120)), "yearly").toISOString(),
+        payments: [
+          {
+            id: newId("sub"),
+            amount: 990,
+            cycle: "yearly",
+            periodStart: addDaysIso(now, -120),
+            periodEnd: addPeriod(new Date(addDaysIso(now, -120)), "yearly").toISOString(),
+            paidAt: addDaysIso(now, -120),
+          },
+        ],
+      },
+    },
+    { email: "owner@beitbeirut.demo", passwordHash: hashPassword(demoOwnerPassword()) },
+  );
 
   seedHistory(store, restaurant);
 
@@ -286,21 +335,73 @@ function createBill(table: number, guests = 1): Bill {
   };
 }
 
-export function getStore(): Store {
-  globalForStore.__menuStore ??= seedStore();
-  return globalForStore.__menuStore;
+export function getPlatform(): Platform {
+  if (!globalForStore.__tawlaPlatform) {
+    const demo = seedStore();
+    const venues = new Map<string, Store>([[demo.entity.slug, demo]]);
+    for (const sample of createSampleEntities(new Date())) {
+      venues.set(sample.entity.slug, createVenue(sample.entity, sample.account, { email: sample.account.owner.email, passwordHash: hashPassword(demoOwnerPassword()) }));
+    }
+    globalForStore.__tawlaPlatform = { venues, plans: createDefaultPlans() };
+  }
+  return globalForStore.__tawlaPlatform;
+}
+
+/** One business's data. */
+export function getStore(slug: string): Store {
+  const store = getPlatform().venues.get(slug);
+  if (!store) {
+    throw new StoreError("Business not found", 404);
+  }
+  return store;
 }
 
 export function getRestaurant(slug: string): Restaurant {
-  const restaurant = getStore().restaurants.get(slug);
-  if (!restaurant) {
-    throw new StoreError("Restaurant not found", 404);
+  return getStore(slug).entity;
+}
+
+export function getAccess(slug: string, now = new Date()) {
+  const store = getStore(slug);
+  return accessFor(store.entity, store.account.subscription, getPlatform().plans, now);
+}
+
+/**
+ * The business as guests see it: its access, and only what its plan allows
+ * (no 3D models without the 3D feature, the default look without custom branding).
+ */
+export function publicEntity(slug: string): PublicEntity {
+  const entity = getRestaurant(slug);
+  const access = getAccess(slug);
+  const features = new Set(access.features);
+  return {
+    ...entity,
+    tableCount: Math.min(entity.tableCount, access.maxTables),
+    brand: features.has("custom_branding") ? entity.brand : { ...defaultLook, logo: entity.brand.logo },
+    items: features.has("menu_3d") ? entity.items : entity.items.map((item) => ({ ...item, model3d: undefined })),
+    access,
+  };
+}
+
+const defaultLook = { primary: "#1f6f4a", accent: "#d9a441", surface: "#faf6ef", font: "modern" as const };
+
+/** Stops the request when the business's plan does not include a feature, or its subscription has ended. */
+export function requireFeature(slug: string, feature: FeatureKey): void {
+  const access = getAccess(slug);
+  if (access.status === "suspended") {
+    throw new StoreError("This business is not available right now", 403);
   }
-  return restaurant;
+  if (!access.features.includes(feature)) {
+    throw new StoreError(
+      access.status === "expired" ? "The subscription has ended. Renew it to use this again." : "This feature is not included in the current plan",
+      403,
+    );
+  }
 }
 
 export function assertTable(restaurant: Restaurant, table: number): void {
-  if (!Number.isInteger(table) || table < 1 || table > restaurant.tableCount) {
+  const store = getPlatform().venues.get(restaurant.slug);
+  const maxTables = store ? accessFor(store.entity, store.account.subscription, getPlatform().plans).maxTables : restaurant.tableCount;
+  if (!Number.isInteger(table) || table < 1 || table > Math.min(restaurant.tableCount, maxTables)) {
     throw new StoreError("Table not found", 404);
   }
 }
@@ -338,7 +439,7 @@ export function summarizeBill(bill: Bill): BillView {
 export function getBill(slug: string, table: number): BillView | null {
   const restaurant = getRestaurant(slug);
   assertTable(restaurant, table);
-  const bill = getStore().bills.get(billKey(slug, table));
+  const bill = getStore(slug).bills.get(billKey(slug, table));
   return bill ? summarizeBill(bill) : null;
 }
 
@@ -379,7 +480,7 @@ function createOrder(store: Store, restaurant: Restaurant, bill: Bill, lines: Or
       itemId: item.id,
       name: item.name,
       modifiers: options.map((option) => option.name),
-      unitPrice: roundMoney(item.price + options.reduce((sum, option) => sum + option.priceDelta, 0)),
+      unitPrice: unitPriceFor(item, options.map((option) => option.id)),
       quantity: input.quantity,
       note: input.note?.slice(0, 200) || undefined,
     };
@@ -411,13 +512,14 @@ function createOrder(store: Store, restaurant: Restaurant, bill: Bill, lines: Or
 
 /** Sends ordered items to the kitchen and adds them to the table's open bill, opening one when needed. */
 export function addOrder(slug: string, table: number, lines: OrderLineInput[]): { bill: BillView; order: Order } {
+  requireFeature(slug, "ordering");
   const restaurant = getRestaurant(slug);
   assertTable(restaurant, table);
   if (lines.length === 0) {
     throw new StoreError("The order is empty");
   }
 
-  const store = getStore();
+  const store = getStore(slug);
   const key = billKey(slug, table);
   let bill = store.bills.get(key);
   if (!bill || bill.status === "paid") {
@@ -433,12 +535,12 @@ export function addOrder(slug: string, table: number, lines: OrderLineInput[]): 
 export function getTableOrders(slug: string, table: number): Order[] {
   const restaurant = getRestaurant(slug);
   assertTable(restaurant, table);
-  const bill = getStore().bills.get(billKey(slug, table));
+  const bill = getStore(slug).bills.get(billKey(slug, table));
   if (!bill) {
     return [];
   }
   const orderIds = new Set(bill.lines.map((line) => line.orderId));
-  return getStore()
+  return getStore(slug)
     .orders.filter((order) => orderIds.has(order.id) || (order.table === table && order.createdAt >= bill.openedAt))
     .sort((first, second) => second.createdAt.localeCompare(first.createdAt));
 }
@@ -454,7 +556,7 @@ const nextStatuses: Record<OrderStatus, OrderStatus[]> = {
 /** Moves a kitchen order to its next status. Cancelling removes its unpaid items from the bill. */
 export function updateOrderStatus(slug: string, orderId: string, status: OrderStatus): Order {
   getRestaurant(slug);
-  const store = getStore();
+  const store = getStore(slug);
   const order = store.orders.find((candidate) => candidate.id === orderId);
   if (!order) {
     throw new StoreError("Order not found", 404);
@@ -492,9 +594,10 @@ const paymentMethods: PaymentMethod[] = ["card", "apple_pay", "google_pay", "wal
 
 /** Records a (simulated) payment against the table's open bill. */
 export function payBill(slug: string, table: number, input: PaymentInput): { bill: BillView; payment: Payment } {
+  requireFeature(slug, "payments");
   const restaurant = getRestaurant(slug);
   assertTable(restaurant, table);
-  const bill = getStore().bills.get(billKey(slug, table));
+  const bill = getStore(slug).bills.get(billKey(slug, table));
   if (!bill || bill.status !== "open") {
     throw new StoreError("There is no open bill for this table", 404);
   }
@@ -561,7 +664,7 @@ export function payBill(slug: string, table: number, input: PaymentInput): { bil
     createdAt: new Date().toISOString(),
   };
   bill.payments.push(payment);
-  getStore().payments.unshift(payment);
+  getStore(slug).payments.unshift(payment);
 
   const view = summarizeBill(bill);
   if (view.summary.remaining <= 0) {
@@ -579,8 +682,8 @@ export function payBill(slug: string, table: number, input: PaymentInput): { bil
 export function clearTable(slug: string, table: number): void {
   const restaurant = getRestaurant(slug);
   assertTable(restaurant, table);
-  getStore().bills.delete(billKey(slug, table));
-  getStore().tablePeople.delete(billKey(slug, table));
+  getStore(slug).bills.delete(billKey(slug, table));
+  getStore(slug).tablePeople.delete(billKey(slug, table));
 }
 
 export function addReview(slug: string, table: number, rating: number, comment?: string): Review {
@@ -596,35 +699,15 @@ export function addReview(slug: string, table: number, rating: number, comment?:
     comment: comment?.trim().slice(0, 500) || undefined,
     createdAt: new Date().toISOString(),
   };
-  getStore().reviews.unshift(review);
+  getStore(slug).reviews.unshift(review);
   return review;
-}
-
-export function updateMenuItem(
-  slug: string,
-  itemId: string,
-  changes: { available?: boolean; price?: number },
-): Restaurant {
-  const restaurant = getRestaurant(slug);
-  const item = restaurant.items.find((candidate) => candidate.id === itemId);
-  if (!item) {
-    throw new StoreError("Item not found", 404);
-  }
-  if (changes.available !== undefined) {
-    item.available = Boolean(changes.available);
-  }
-  if (changes.price !== undefined) {
-    const price = roundMoney(Number(changes.price));
-    if (!Number.isFinite(price) || price <= 0) {
-      throw new StoreError("Price must be more than 0");
-    }
-    item.price = price;
-  }
-  return restaurant;
 }
 
 /** Sets or removes a dish's photo or 3D scan. Removing the GLB also removes the USDZ that goes with it. */
 export function setItemMedia(slug: string, itemId: string, kind: "photo" | "glb" | "usdz", url: string | undefined): MenuItem {
+  if (kind !== "photo" && url) {
+    requireFeature(slug, "menu_3d");
+  }
   const restaurant = getRestaurant(slug);
   const item = restaurant.items.find((candidate) => candidate.id === itemId);
   if (!item) {
@@ -648,7 +731,7 @@ export function setItemMedia(slug: string, itemId: string, kind: "photo" | "glb"
 /** Everything the analytics and the owner assistant read: orders, payments and reviews. */
 export function getHistory(slug: string): { restaurant: Restaurant; orders: Order[]; payments: Payment[]; reviews: Review[] } {
   const restaurant = getRestaurant(slug);
-  const store = getStore();
+  const store = getStore(slug);
   return { restaurant, orders: store.orders, payments: store.payments, reviews: store.reviews };
 }
 
@@ -678,7 +761,7 @@ export function summarizeItemSales(orders: Order[], restaurant: Restaurant, sinc
 
 export function getDashboard(slug: string): DashboardData {
   const restaurant = getRestaurant(slug);
-  const store = getStore();
+  const store = getStore(slug);
   const tables = Array.from({ length: restaurant.tableCount }, (_, index) => ({
     table: index + 1,
     bill: getBill(slug, index + 1),
@@ -691,7 +774,7 @@ export function getDashboard(slug: string): DashboardData {
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
   return {
-    restaurant,
+    restaurant: { ...restaurant, access: getAccess(slug) },
     tables,
     orders: store.orders
       .filter(

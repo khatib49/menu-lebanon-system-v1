@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { use, useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Spinner } from "@/components/ui";
 import { api } from "@/lib/api-client";
-import type { Restaurant } from "@/lib/types";
+import { brandStyle } from "@/lib/brand-style";
+import type { Brand, LocalizedText, PublicEntity } from "@/lib/types";
 import { GuestProvider } from "./guest-context";
 
 export function GuestShell({
@@ -18,11 +20,13 @@ export function GuestShell({
 }) {
   const { slug, table } = use(params);
   const tableNumber = Number(table);
-  const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
+  const preview = useSearchParams().get("preview") === "1";
+  const [restaurant, setRestaurant] = useState<PublicEntity | null>(null);
+  const [previewBrand, setPreviewBrand] = useState<Brand | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    api<Restaurant>(`/api/restaurants/${slug}`)
+    api<PublicEntity>(`/api/restaurants/${slug}`)
       .then((data) => {
         if (!Number.isInteger(tableNumber) || tableNumber < 1 || tableNumber > data.tableCount) {
           setFailed(true);
@@ -33,17 +37,53 @@ export function GuestShell({
       .catch(() => setFailed(true));
   }, [slug, tableNumber]);
 
+  // The Brand page shows this menu in a frame and sends the colours being edited, before they are saved.
+  useEffect(() => {
+    if (!preview) {
+      return;
+    }
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; brand?: Brand } | null;
+      if (event.origin === window.location.origin && data?.type === "tawla-brand-preview" && data.brand) {
+        setPreviewBrand(data.brand);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    window.parent?.postMessage({ type: "tawla-preview-ready" }, window.location.origin);
+    return () => window.removeEventListener("message", onMessage);
+  }, [preview]);
+
+  const shown = restaurant && previewBrand ? { ...restaurant, brand: previewBrand } : restaurant;
+
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-cream">
+    <div
+      className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-cream font-sans"
+      style={shown ? brandStyle(shown.brand) : undefined}
+    >
       {failed ? (
         <NotFound />
-      ) : restaurant ? (
-        <GuestProvider slug={slug} table={tableNumber} restaurant={restaurant}>
+      ) : shown?.access.status === "suspended" ? (
+        <Unavailable name={shown.name} />
+      ) : shown ? (
+        <GuestProvider slug={slug} table={tableNumber} restaurant={shown} preview={preview}>
           {children}
         </GuestProvider>
       ) : (
         <Spinner />
       )}
+    </div>
+  );
+}
+
+function Unavailable({ name }: { name: LocalizedText }) {
+  const { pick, locale } = useLocale();
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+      <p className="text-4xl">🕰️</p>
+      <p className="font-semibold">{pick(name)}</p>
+      <p className="text-sm text-muted">
+        {locale === "ar" ? "المنيو الرقمي غير متاح حاليا. اطلب من الفريق المساعدة." : "The digital menu is not available right now. Please ask the staff."}
+      </p>
     </div>
   );
 }

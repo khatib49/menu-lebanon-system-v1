@@ -1,5 +1,6 @@
 "use client";
 
+import { basePrice } from "@/lib/menu";
 import { useState } from "react";
 import { RotateCcw, Sparkles, X } from "lucide-react";
 import { ChatBubble, ChatInput, StarterChips, ThinkingBubble, useScrollToBottom } from "@/components/chat";
@@ -35,7 +36,7 @@ export function SuggestedItems({ itemIds }: { itemIds: string[] }) {
           <DishPhoto item={item} emojiClassName="text-2xl" className="size-12 shrink-0 rounded-xl" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold">{pick(item.name)}</span>
-            <Money value={item.price} showLbp={false} className="text-xs text-muted" />
+            <Money value={basePrice(item)} showLbp={false} className="text-xs text-muted" />
           </span>
           <QuickAddButton item={item} />
         </div>

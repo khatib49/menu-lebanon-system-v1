@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "@/lib/api-client";
-import type { BillView, Order, Restaurant } from "@/lib/types";
+import { businessTypes } from "@/lib/platform";
+import type { BillView, FeatureKey, Order, PublicEntity } from "@/lib/types";
 
 export type CartLine = {
   key: string;
@@ -16,7 +17,13 @@ export type CartLine = {
 type GuestContextValue = {
   slug: string;
   table: number;
-  restaurant: Restaurant;
+  restaurant: PublicEntity;
+  /** Whether the business's plan includes a feature right now. */
+  has: (feature: FeatureKey) => boolean;
+  /** What this kind of business calls its menu and the place the QR code sits (Menu/Table, Products/Counter…). */
+  words: { menu: { ar: string; en: string }; spot: { ar: string; en: string } };
+  /** Opened inside the Brand page's live preview: no pop-ups. */
+  preview: boolean;
   /** `undefined` while loading, `null` when the table has no bill. */
   bill: BillView | null | undefined;
   refreshBill: () => Promise<void>;
@@ -37,11 +44,13 @@ export function GuestProvider({
   slug,
   table,
   restaurant,
+  preview = false,
   children,
 }: {
   slug: string;
   table: number;
-  restaurant: Restaurant;
+  restaurant: PublicEntity;
+  preview?: boolean;
   children: ReactNode;
 }) {
   const [bill, setBill] = useState<BillView | null | undefined>(undefined);
@@ -94,6 +103,9 @@ export function GuestProvider({
       slug,
       table,
       restaurant,
+      has: (feature) => restaurant.access.features.includes(feature),
+      words: { menu: businessTypes[restaurant.type].menuWord, spot: businessTypes[restaurant.type].spotWord },
+      preview,
       bill,
       refreshBill,
       setBill,
@@ -120,7 +132,7 @@ export function GuestProvider({
         ),
       clearCart: () => updateCart(() => []),
     }),
-    [slug, table, restaurant, bill, refreshBill, orders, refreshOrders, cart, updateCart],
+    [slug, table, restaurant, preview, bill, refreshBill, orders, refreshOrders, cart, updateCart],
   );
 
   return <GuestContext.Provider value={value}>{children}</GuestContext.Provider>;

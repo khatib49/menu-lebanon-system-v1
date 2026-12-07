@@ -11,7 +11,11 @@
   --color-terracotta: #c8553d;
   --color-terracotta-soft: #f8e4de;
   --color-gold: #d9a441;
+  /* Text on gold (offer badges); set per business with its accent colour. */
+  --color-on-gold: #1d2320;
   --font-sans: "Segoe UI", "Noto Sans Arabic", "Noto Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  /* Headings of the guest menu; each business picks modern, rounded or elegant. */
+  --font-display: var(--font-sans);
 }
 
 html,
@@ -24,4 +28,16 @@ body {
   .no-print {
     display: none !important;
   }
+}
+
+/* Horizontal carousels on the guest menu. */
+.snap-row {
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.snap-row > * {
+  scroll-snap-align: start;
+}
+.snap-row::-webkit-scrollbar {
+  display: none;
 }

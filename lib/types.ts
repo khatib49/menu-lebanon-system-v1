@@ -42,6 +42,8 @@ export type MenuItem = {
   model3d?: DishModel3d;
   available: boolean;
   popular?: boolean;
+  /** Hot offer: the price guests pay instead of `price` while the offer runs. */
+  offerPrice?: number;
   tags?: Array<"vegetarian" | "spicy" | "gluten-free" | "nuts">;
   modifierGroups?: ModifierGroup[];
 };
@@ -49,10 +51,99 @@ export type MenuItem = {
 export type MenuCategory = {
   id: string;
   name: LocalizedText;
+  /** Short line shown on the category banner. */
+  tagline?: LocalizedText;
+  /** Banner photo of the category; otherwise a dish photo or the brand colours are used. */
+  banner?: string;
 };
+
+/** Kind of business. It sets the words the app uses (menu or products, table or counter) and the defaults. */
+export type BusinessType = "restaurant" | "cafe" | "bakery" | "bar" | "pharmacy" | "retail" | "other";
+
+/** What a subscription plan can switch on. The digital menu itself is always included. */
+export type FeatureKey =
+  | "ordering"
+  | "payments"
+  | "table_service"
+  | "rewards"
+  | "menu_3d"
+  | "ai_menu_assistant"
+  | "ai_business_assistant"
+  | "custom_branding";
+
+export type Plan = {
+  id: string;
+  name: LocalizedText;
+  description: LocalizedText;
+  /** US dollars. */
+  monthlyPrice: number;
+  yearlyPrice: number;
+  features: FeatureKey[];
+  /** Most tables (or counters) the business can have on this plan. */
+  maxTables: number;
+};
+
+export type BillingCycle = "monthly" | "yearly";
+
+export type SubscriptionPayment = {
+  id: string;
+  amount: number;
+  cycle: BillingCycle;
+  periodStart: string;
+  periodEnd: string;
+  paidAt: string;
+  note?: string;
+};
+
+export type Subscription = {
+  planId: string;
+  cycle: BillingCycle;
+  /** `trial` until the first payment, `active` once paid, `cancelled` stops renewing at the end of the paid period. */
+  status: "trial" | "active" | "cancelled";
+  trialEndsAt?: string;
+  currentPeriodEnd?: string;
+  startedAt: string;
+  payments: SubscriptionPayment[];
+};
+
+/** What the business can use right now, worked out from its subscription. */
+export type EntityAccess = {
+  status: "trial" | "active" | "cancelled" | "expired" | "suspended";
+  planId: string;
+  planName: LocalizedText;
+  cycle: BillingCycle;
+  /** End of the trial or of the paid period. */
+  endsAt?: string;
+  daysLeft?: number;
+  features: FeatureKey[];
+  maxTables: number;
+};
+
+export type BrandFont = "modern" | "rounded" | "elegant";
+
+/** The business's own look for its guest menu. */
+export type Brand = {
+  logo?: string;
+  /** Wide photo at the top of the menu. */
+  cover?: string;
+  /** Buttons, highlights and headers. */
+  primary: string;
+  /** Badges, offers and small accents. */
+  accent: string;
+  /** Page background. */
+  surface: string;
+  font: BrandFont;
+};
+
+export type EntityOwner = { name: string; email: string; phone?: string };
 
 export type Restaurant = {
   slug: string;
+  type: BusinessType;
+  brand: Brand;
+  /** Paused by the platform: guests see that the menu is unavailable. */
+  suspended: boolean;
+  createdAt: string;
   name: LocalizedText;
   tagline: LocalizedText;
   address: LocalizedText;
@@ -66,6 +157,15 @@ export type Restaurant = {
   categories: MenuCategory[];
   items: MenuItem[];
 };
+
+/** Any business on the platform (restaurant, coffee shop, pharmacy…). */
+export type Entity = Restaurant;
+
+/** The business as guests and owners receive it: its current access, without private platform data. */
+export type PublicEntity = Restaurant & { access: EntityAccess };
+
+/** What the platform keeps about a business, besides its menu: owner and subscription. Super admin only. */
+export type EntityAccount = { owner: EntityOwner; subscription: Subscription };
 
 export type BillLine = {
   id: string;
@@ -177,7 +277,7 @@ export type ItemSales = {
 };
 
 export type DashboardData = {
-  restaurant: Restaurant;
+  restaurant: PublicEntity;
   tables: TableState[];
   /** Orders the kitchen still has to handle, plus ones served in the last hour. */
   orders: Order[];

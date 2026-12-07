@@ -1,155 +1,64 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { createContext, use, useContext, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Box, CheckCircle2, List, Minus, Plus, Search, ShoppingBag, Sparkles, X } from "lucide-react";
+import { Box, CheckCircle2, ChevronLeft, ChevronRight, Flame, Heart, List, Minus, Plus, Search, ShoppingBag, Sparkles, X } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { DishPhoto, PhotoCredit } from "@/components/dish-photo";
 import { DishModel } from "@/components/model-viewer";
-import { Button, Money, cn } from "@/components/ui";
+import { Button, LanguageToggle, Money, cn } from "@/components/ui";
+import { formatUsd } from "@/lib/format";
+import { fill } from "@/lib/i18n";
+import { basePrice } from "@/lib/menu";
 import { api } from "@/lib/api-client";
 import type { GuestAssistantReply } from "@/lib/assistant";
-import type { BillView, MenuItem } from "@/lib/types";
+import type { BillView, MenuCategory, MenuItem } from "@/lib/types";
 import { GuestAssistant, SuggestedItems } from "./guest-assistant";
 import { useGuest } from "./guest-context";
 import { DishViewer } from "./dish-viewer";
-import { GuestHeader } from "./guest-shell";
 import { QuickAddButton } from "./quick-add";
 import { RewardsOfferPopup } from "./rewards";
 import { CallWaiterButton } from "./service";
 
-export function MenuScreen() {
-  const { t, pick } = useLocale();
-  const { restaurant, basePath, cart } = useGuest();
-  const [query, setQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState(restaurant.categories[0]?.id);
+type MenuActions = {
+  openItem: (item: MenuItem) => void;
+  view3d: (item: MenuItem) => void;
+};
+
+const MenuActionsContext = createContext<MenuActions | null>(null);
+
+function useMenuActions(): MenuActions {
+  const context = useContext(MenuActionsContext);
+  if (!context) {
+    throw new Error("useMenuActions must be used inside MenuFrame");
+  }
+  return context;
+}
+
+/** Items on a hot offer, still available. */
+function hotOffers(items: MenuItem[]): MenuItem[] {
+  return items.filter((item) => item.available && basePrice(item) < item.price);
+}
+
+/** What the menu pages share: the item sheet, the 3D viewer, the cart bar and sheet, and the assistant. */
+function MenuFrame({ children }: { children: ReactNode }) {
+  const { t } = useLocale();
+  const { cart, has, preview } = useGuest();
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
-  const [cartOpen, setCartOpen] = useState(false);
   const [viewerItem, setViewerItem] = useState<MenuItem | null>(null);
-  const [viewMode, setView] = useState<"list" | "3d">("list");
-  const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
-
-  const normalizedQuery = query.trim().toLowerCase();
-  const sections = useMemo(
-    () =>
-      restaurant.categories
-        .map((category) => ({
-          category,
-          items: restaurant.items.filter(
-            (item) =>
-              item.categoryId === category.id &&
-              (!normalizedQuery ||
-                item.name.ar.includes(normalizedQuery) ||
-                item.name.en.toLowerCase().includes(normalizedQuery)),
-          ),
-        }))
-        .filter((section) => section.items.length > 0),
-    [restaurant, normalizedQuery],
-  );
-
-  // The 3D menu only lists dishes with a real 3D scan.
-  const has3d = restaurant.items.some((item) => item.model3d);
-  const view = has3d ? viewMode : "list";
-  const visibleSections = view === "3d" ? sections.map((section) => ({ ...section, items: section.items.filter((item) => item.model3d) })).filter((section) => section.items.length > 0) : sections;
+  const [cartOpen, setCartOpen] = useState(false);
+  const actions = useMemo<MenuActions>(() => ({ openItem: setSelectedItem, view3d: setViewerItem }), []);
 
   const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const cartTotal = cart.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
 
-  const scrollTo = (categoryId: string) => {
-    setActiveCategory(categoryId);
-    sectionRefs.current[categoryId]?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
   return (
-    <main className="flex flex-1 flex-col pb-28">
-      <GuestHeader title={pick(restaurant.name)} backHref={basePath} action={<CallWaiterButton />} />
-      <RewardsOfferPopup />
-
-      <div className="sticky top-[61px] z-10 space-y-3 bg-cream/95 px-4 pb-3 pt-3 backdrop-blur">
-        <div className="flex gap-2">
-          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-sand bg-white px-3 py-2.5">
-            <Search className="size-4 text-muted" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("searchMenu")}
-              className="w-full bg-transparent text-sm outline-none"
-            />
-          </label>
-          {has3d ? (
-          <div className="flex shrink-0 rounded-2xl border border-sand bg-white p-1" role="group">
-            {(
-              [
-                ["list", List, t("listView")],
-                ["3d", Box, t("menu3d")],
-              ] as const
-            ).map(([mode, Icon, label]) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={view === mode}
-                onClick={() => setView(mode)}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition",
-                  view === mode ? "bg-ink text-white" : "text-muted",
-                )}
-              >
-                <Icon className="size-4" />
-                <span className={mode === "list" ? "sr-only" : undefined}>{mode === "3d" ? "3D" : label}</span>
-              </button>
-            ))}
-          </div>
-          ) : null}
-        </div>
-        <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
-          {restaurant.categories.map((category) => (
-            <button
-              key={category.id}
-              type="button"
-              onClick={() => scrollTo(category.id)}
-              className={cn(
-                "shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition",
-                activeCategory === category.id ? "bg-ink text-white" : "bg-white text-ink",
-              )}
-            >
-              {pick(category.name)}
-            </button>
-          ))}
-        </nav>
-      </div>
-
-      <div className="space-y-8 px-4 pt-2">
-        {visibleSections.length === 0 ? <p className="py-16 text-center text-muted">{t("noResults")}</p> : null}
-        {visibleSections.map(({ category, items }) => (
-          <section
-            key={category.id}
-            ref={(element) => {
-              sectionRefs.current[category.id] = element;
-            }}
-            className="scroll-mt-40"
-          >
-            <h2 className="mb-3 text-lg font-bold">{pick(category.name)}</h2>
-            {view === "list" ? (
-              <div className="space-y-3">
-                {items.map((item) => (
-                  <MenuItemRow
-                    key={item.id}
-                    item={item}
-                    onSelect={() => setSelectedItem(item)}
-                    onView3d={() => setViewerItem(item)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-3">
-                {items.map((item) => (
-                  <Dish3dCard key={item.id} item={item} onOpen={() => setViewerItem(item)} />
-                ))}
-              </div>
-            )}
-          </section>
-        ))}
-      </div>
+    <MenuActionsContext.Provider value={actions}>
+      <main className="flex flex-1 flex-col pb-28">
+        {has("rewards") && !preview ? <RewardsOfferPopup /> : null}
+        {children}
+      </main>
 
       {cartCount > 0 ? (
         <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md p-4">
@@ -158,9 +67,7 @@ export function MenuScreen() {
             onClick={() => setCartOpen(true)}
             className="flex w-full items-center gap-3 rounded-2xl bg-cedar px-5 py-4 text-white shadow-lg"
           >
-            <span className="grid size-7 place-items-center rounded-full bg-white/20 text-sm font-bold">
-              {cartCount}
-            </span>
+            <span className="grid size-7 place-items-center rounded-full bg-white/20 text-sm font-bold">{cartCount}</span>
             <span className="flex-1 text-start font-semibold">{t("viewOrder")}</span>
             <Money value={cartTotal} className="font-bold" showLbp={false} />
           </button>
@@ -177,16 +84,389 @@ export function MenuScreen() {
           }}
         />
       ) : null}
-      <GuestAssistant raised={cartCount > 0} />
+      {has("ai_menu_assistant") ? <GuestAssistant raised={cartCount > 0} /> : null}
       {cartOpen ? <CartSheet onClose={() => setCartOpen(false)} /> : null}
       {viewerItem ? <DishViewer item={viewerItem} onClose={() => setViewerItem(null)} /> : null}
-    </main>
+    </MenuActionsContext.Provider>
   );
 }
 
-function MenuItemRow({ item, onSelect, onView3d }: { item: MenuItem; onSelect: () => void; onView3d: () => void }) {
+function matches(item: MenuItem, query: string): boolean {
+  return (
+    item.name.ar.includes(query) ||
+    item.name.en.toLowerCase().includes(query) ||
+    item.description.en.toLowerCase().includes(query) ||
+    item.description.ar.includes(query)
+  );
+}
+
+/** Menu home: the business's hero, hot offers, a banner for each category, and the most loved items. */
+export function MenuScreen() {
+  const { t, pick } = useLocale();
+  const { restaurant, basePath, words } = useGuest();
+  const [query, setQuery] = useState("");
+  const normalizedQuery = query.trim().toLowerCase();
+  const results = normalizedQuery ? restaurant.items.filter((item) => matches(item, normalizedQuery)) : [];
+  const offers = hotOffers(restaurant.items);
+  const loved = restaurant.items.filter((item) => item.popular && item.available).slice(0, 8);
+  const categories = restaurant.categories
+    .map((category) => ({ category, items: restaurant.items.filter((item) => item.categoryId === category.id) }))
+    .filter((entry) => entry.items.length > 0);
+
+  return (
+    <MenuFrame>
+      <MenuHero />
+
+      <div className="relative z-10 -mt-7 px-4">
+        <label className="flex items-center gap-2 rounded-2xl border border-sand bg-white px-4 py-3 shadow-md">
+          <Search className="size-4 text-muted" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={`${t("searchIn")} ${pick(words.menu)}`}
+            aria-label={t("searchMenu")}
+            className="w-full bg-transparent text-sm outline-none"
+          />
+          {query ? (
+            <button type="button" onClick={() => setQuery("")} aria-label={t("close")} className="text-muted">
+              <X className="size-4" />
+            </button>
+          ) : null}
+        </label>
+      </div>
+
+      {normalizedQuery ? (
+        <section className="space-y-3 px-4 pt-5">
+          {results.length === 0 ? <p className="py-16 text-center text-muted">{t("noResults")}</p> : null}
+          {results.map((item) => (
+            <MenuItemRow key={item.id} item={item} />
+          ))}
+        </section>
+      ) : (
+        <>
+          {offers.length > 0 ? (
+            <section className="pt-6">
+              <SectionTitle icon={<Flame className="size-5 text-terracotta" />} title={t("hotOffers")} />
+              <div className="snap-row flex gap-3 overflow-x-auto px-4 pb-2 scroll-ps-4">
+                {offers.map((item) => (
+                  <OfferCard key={item.id} item={item} />
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          <section className="pt-6">
+            <SectionTitle title={t("exploreCategories")} />
+            {categories.length === 0 ? <p className="px-4 py-10 text-center text-muted">{t("menuEmpty")}</p> : null}
+            <div className="grid grid-cols-2 gap-3 px-4">
+              {categories.map(({ category, items }, index) => (
+                <CategoryBanner
+                  key={category.id}
+                  href={`${basePath}/menu/${category.id}`}
+                  category={category}
+                  items={items}
+                  // A bento layout: every third banner spans the full width, and so does a last one left alone.
+                  wide={index % 3 === 0 || (index % 3 === 1 && index === categories.length - 1)}
+                />
+              ))}
+            </div>
+          </section>
+
+          {loved.length > 0 ? (
+            <section className="pt-7">
+              <SectionTitle icon={<Heart className="size-5 text-terracotta" />} title={t("mostLoved")} />
+              <div className="snap-row flex gap-3 overflow-x-auto px-4 pb-2 scroll-ps-4">
+                {loved.map((item) => (
+                  <MiniCard key={item.id} item={item} />
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </>
+      )}
+    </MenuFrame>
+  );
+}
+
+function SectionTitle({ title, icon }: { title: string; icon?: ReactNode }) {
+  return (
+    <h2 className="mb-3 flex items-center gap-2 px-4 font-display text-lg font-bold">
+      {icon}
+      {title}
+    </h2>
+  );
+}
+
+/** Top of the menu: the brand's cover photo (or colours), logo and name. */
+function MenuHero() {
+  const { t, pick } = useLocale();
+  const { restaurant, basePath, words, table, has } = useGuest();
+  const { brand } = restaurant;
+  return (
+    <header className="relative overflow-hidden bg-cedar text-white">
+      {brand.cover ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={brand.cover} alt="" className="absolute inset-0 size-full object-cover" />
+      ) : (
+        <>
+          <div className="pointer-events-none absolute -end-20 -top-24 size-72 rounded-full bg-white/10" />
+          <div className="pointer-events-none absolute -bottom-28 -start-16 size-64 rounded-full bg-gold/30" />
+        </>
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/10" />
+      <div className="relative flex items-center gap-2 px-4 pt-4">
+        <BackLink href={basePath} />
+        <span className="rounded-full bg-black/25 px-3 py-1 text-xs font-medium backdrop-blur">
+          {pick(words.spot)} {table}
+        </span>
+        <span className="flex-1" />
+        {has("table_service") ? <CallWaiterButton /> : null}
+        <LanguageToggle className="border-white/30 bg-black/20 text-white hover:bg-black/30" />
+      </div>
+      <div className="relative flex items-end gap-3 px-5 pb-12 pt-16">
+        {brand.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={brand.logo} alt="" className="size-16 shrink-0 rounded-2xl bg-white object-contain p-1 shadow-lg" />
+        ) : null}
+        <div className="min-w-0">
+          <p className="text-xs font-medium uppercase tracking-wider text-white/75">{pick(words.menu)}</p>
+          <h1 className="font-display text-3xl font-bold leading-tight">{pick(restaurant.name)}</h1>
+          {pick(restaurant.tagline) ? <p className="mt-0.5 text-sm text-white/85">{pick(restaurant.tagline)}</p> : null}
+        </div>
+      </div>
+      <span className="sr-only">{t("viewMenu")}</span>
+    </header>
+  );
+}
+
+function BackLink({ href }: { href: string }) {
+  const { t, locale } = useLocale();
+  const BackIcon = locale === "ar" ? ChevronRight : ChevronLeft;
+  return (
+    <Link href={href} aria-label={t("back")} className="grid size-9 place-items-center rounded-full bg-black/25 text-white backdrop-blur">
+      <BackIcon className="size-5" />
+    </Link>
+  );
+}
+
+/** Price, with the old price struck through while a hot offer runs. */
+function PriceTag({ item, rate, className }: { item: MenuItem; rate?: number; className?: string }) {
+  const price = basePrice(item);
+  const onOffer = price < item.price;
+  return (
+    <span className={cn("inline-flex items-baseline gap-1.5", className)}>
+      <Money value={price} rate={rate} className={onOffer ? "text-terracotta" : undefined} />
+      {onOffer ? (
+        <s className="text-xs font-normal text-muted" dir="ltr">
+          {formatUsd(item.price)}
+        </s>
+      ) : null}
+    </span>
+  );
+}
+
+function percentOff(item: MenuItem): number {
+  return Math.round((1 - basePrice(item) / item.price) * 100);
+}
+
+function OfferCard({ item }: { item: MenuItem }) {
+  const { pick } = useLocale();
+  const { openItem } = useMenuActions();
+  return (
+    <div className="relative w-64 shrink-0 overflow-hidden rounded-3xl bg-white shadow-sm">
+      <button type="button" onClick={() => openItem(item)} className="block w-full text-start" aria-label={pick(item.name)}>
+        <span className="relative block">
+          <DishPhoto item={item} emojiClassName="text-6xl" className="block aspect-[4/3] w-full" />
+          <span className="absolute start-3 top-3 rounded-full bg-gold px-2.5 py-1 text-xs font-extrabold text-on-gold shadow" dir="ltr">
+            −{percentOff(item)}%
+          </span>
+        </span>
+        <span className="block px-3.5 pt-3 font-display font-semibold">{pick(item.name)}</span>
+        <span className="block truncate px-3.5 text-xs text-muted">{pick(item.description)}</span>
+      </button>
+      <div className="flex items-center justify-between px-3.5 pb-3.5 pt-2">
+        <PriceTag item={item} className="text-sm font-bold" />
+        <QuickAddButton item={item} />
+      </div>
+    </div>
+  );
+}
+
+function MiniCard({ item }: { item: MenuItem }) {
+  const { pick } = useLocale();
+  const { openItem } = useMenuActions();
+  return (
+    <div className="w-36 shrink-0">
+      <button type="button" onClick={() => openItem(item)} className="block w-full text-start" aria-label={pick(item.name)}>
+        <DishPhoto item={item} emojiClassName="text-4xl" className="block aspect-square w-full rounded-3xl" />
+        <span className="mt-2 block truncate text-sm font-semibold">{pick(item.name)}</span>
+      </button>
+      <div className="mt-1 flex items-center justify-between">
+        <PriceTag item={item} className="text-xs font-bold" />
+        <QuickAddButton item={item} />
+      </div>
+    </div>
+  );
+}
+
+/** A category's banner: its own photo, else a photo of one of its items, else the brand colours. */
+function CategoryBanner({ href, category, items, wide }: { href: string; category: MenuCategory; items: MenuItem[]; wide: boolean }) {
+  const { t, pick } = useLocale();
+  const image = category.banner ?? items.find((item) => item.photo)?.photo?.url;
+  const offers = hotOffers(items).length;
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "group relative isolate flex overflow-hidden rounded-3xl bg-cedar text-white shadow-sm",
+        wide ? "col-span-2 h-44" : "h-52",
+      )}
+    >
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={image} alt="" loading="lazy" className="absolute inset-0 -z-10 size-full object-cover transition duration-500 group-hover:scale-105" />
+      ) : (
+        <span aria-hidden className="absolute -end-4 -top-6 -z-10 text-[7rem] opacity-30">
+          {items[0]?.emoji}
+        </span>
+      )}
+      <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+      {offers > 0 ? (
+        <span className="absolute end-3 top-3 inline-flex items-center gap-1 rounded-full bg-gold px-2 py-0.5 text-[11px] font-bold text-on-gold">
+          <Flame className="size-3" />
+          {offers}
+        </span>
+      ) : null}
+      <span className="mt-auto block w-full p-4">
+        <span className="block font-display text-xl font-bold leading-tight">{pick(category.name)}</span>
+        {category.tagline && pick(category.tagline) ? (
+          <span className="mt-0.5 line-clamp-2 block text-xs text-white/85">{pick(category.tagline)}</span>
+        ) : null}
+        <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-semibold backdrop-blur">
+          {items.length === 1 ? t("oneItem") : fill(t("itemsCount"), { count: items.length })}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/** One category's items, with the other categories one tap away. */
+export function CategoryScreen({ params }: { params: Promise<{ category: string }> }) {
+  const { category: categoryId } = use(params);
+  const { t, pick } = useLocale();
+  const { restaurant, basePath, has } = useGuest();
+  const [viewMode, setView] = useState<"list" | "3d">("list");
+  const category = restaurant.categories.find((candidate) => candidate.id === categoryId);
+  const items = restaurant.items.filter((item) => item.categoryId === categoryId);
+  const image = category?.banner ?? items.find((item) => item.photo)?.photo?.url;
+  const has3d = has("menu_3d") && items.some((item) => item.model3d);
+  const view = has3d ? viewMode : "list";
+  const shown = view === "3d" ? items.filter((item) => item.model3d) : items;
+
+  if (!category) {
+    return (
+      <main className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+        <p className="text-muted">{t("noResults")}</p>
+        <Link href={`${basePath}/menu`} className="font-semibold text-cedar">
+          {t("back")}
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <MenuFrame>
+      <header className="relative isolate overflow-hidden bg-cedar text-white">
+        {image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={image} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
+        ) : null}
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/75 via-black/30 to-black/10" />
+        <div className="flex items-center gap-2 px-4 pt-4">
+          <BackLink href={`${basePath}/menu`} />
+          <span className="flex-1" />
+          {has("table_service") ? <CallWaiterButton /> : null}
+          <LanguageToggle className="border-white/30 bg-black/20 text-white hover:bg-black/30" />
+        </div>
+        <div className="px-5 pb-6 pt-14">
+          <h1 className="font-display text-3xl font-bold">{pick(category.name)}</h1>
+          {category.tagline && pick(category.tagline) ? <p className="mt-1 text-sm text-white/85">{pick(category.tagline)}</p> : null}
+        </div>
+      </header>
+
+      <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-sand bg-cream/95 py-3 ps-4 backdrop-blur">
+        <nav className="snap-row flex min-w-0 flex-1 gap-2 overflow-x-auto">
+          {restaurant.categories
+            .filter((candidate) => restaurant.items.some((item) => item.categoryId === candidate.id))
+            .map((candidate) => (
+              <Link
+                key={candidate.id}
+                href={`${basePath}/menu/${candidate.id}`}
+                replace
+                aria-current={candidate.id === categoryId ? "page" : undefined}
+                className={cn(
+                  "shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition",
+                  candidate.id === categoryId ? "bg-ink text-white" : "bg-white text-ink",
+                )}
+              >
+                {pick(candidate.name)}
+              </Link>
+            ))}
+        </nav>
+        {has3d ? (
+          <div className="me-4 flex shrink-0 rounded-2xl border border-sand bg-white p-1" role="group">
+            {(
+              [
+                ["list", List, t("listView")],
+                ["3d", Box, t("menu3d")],
+              ] as const
+            ).map(([mode, Icon, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={view === mode}
+                aria-label={label}
+                onClick={() => setView(mode)}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-xl px-2 py-1 text-xs font-semibold transition",
+                  view === mode ? "bg-ink text-white" : "text-muted",
+                )}
+              >
+                <Icon className="size-4" />
+                {mode === "3d" ? "3D" : null}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span className="w-2 shrink-0" />
+        )}
+      </div>
+
+      <div className="px-4 pt-4">
+        {view === "list" ? (
+          <div className="space-y-3">
+            {shown.map((item) => (
+              <MenuItemRow key={item.id} item={item} />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            {shown.map((item) => (
+              <Dish3dCard key={item.id} item={item} />
+            ))}
+          </div>
+        )}
+      </div>
+    </MenuFrame>
+  );
+}
+
+function MenuItemRow({ item }: { item: MenuItem }) {
   const { t, pick } = useLocale();
   const { restaurant } = useGuest();
+  const { openItem, view3d } = useMenuActions();
+  const onSelect = () => openItem(item);
+  const onView3d = () => view3d(item);
   return (
     <div
       className={cn(
@@ -224,16 +504,20 @@ function MenuItemRow({ item, onSelect, onView3d }: { item: MenuItem; onSelect: (
       >
         <span className="flex items-center gap-2">
           <span className="font-semibold">{pick(item.name)}</span>
-          {item.popular ? (
-            <span className="rounded-full bg-gold/20 px-2 py-0.5 text-[10px] font-semibold text-[#8a6417]">
+          {basePrice(item) < item.price ? (
+            <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-on-gold" dir="ltr">
+              −{percentOff(item)}%
+            </span>
+          ) : item.popular ? (
+            <span className="rounded-full bg-cedar-soft px-2 py-0.5 text-[10px] font-semibold text-cedar">
               {t("popular")}
             </span>
           ) : null}
         </span>
         <span className="line-clamp-2 text-xs text-muted">{pick(item.description)}</span>
       </button>
-      <Money
-        value={item.price}
+      <PriceTag
+        item={item}
         rate={restaurant.lbpRate}
         className="pointer-events-none absolute bottom-3 start-[7.75rem] text-sm font-bold"
       />
@@ -242,8 +526,10 @@ function MenuItemRow({ item, onSelect, onView3d }: { item: MenuItem; onSelect: (
   );
 }
 
-function Dish3dCard({ item, onOpen }: { item: MenuItem; onOpen: () => void }) {
+function Dish3dCard({ item }: { item: MenuItem }) {
   const { pick } = useLocale();
+  const { view3d } = useMenuActions();
+  const onOpen = () => view3d(item);
   return (
     <div className={cn("overflow-hidden rounded-3xl border border-sand bg-white shadow-sm", !item.available && "opacity-55")}>
       <button type="button" onClick={onOpen} aria-label={pick(item.name)} className="block w-full bg-gradient-to-b from-sand/70 to-white">
@@ -254,7 +540,7 @@ function Dish3dCard({ item, onOpen }: { item: MenuItem; onOpen: () => void }) {
       <div className="space-y-2 p-3">
         <p className="truncate text-sm font-semibold">{pick(item.name)}</p>
         <div className="flex items-center justify-between">
-          <Money value={item.price} showLbp={false} className="text-sm font-bold" />
+          <PriceTag item={item} className="text-sm font-bold" />
           <QuickAddButton item={item} />
         </div>
       </div>
@@ -301,7 +587,7 @@ function QuantityStepper({ value, onChange, min = 1 }: { value: number; onChange
 
 function ItemSheet({ item, onClose, onView3d }: { item: MenuItem; onClose: () => void; onView3d: () => void }) {
   const { t, pick } = useLocale();
-  const { restaurant, addToCart } = useGuest();
+  const { restaurant, addToCart, has } = useGuest();
   const groups = item.modifierGroups ?? [];
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
@@ -321,7 +607,7 @@ function ItemSheet({ item, onClose, onView3d }: { item: MenuItem; onClose: () =>
   };
 
   const unitPrice =
-    item.price +
+    basePrice(item) +
     groups
       .flatMap((group) => group.options)
       .filter((option) => selected.includes(option.id))
@@ -342,7 +628,8 @@ function ItemSheet({ item, onClose, onView3d }: { item: MenuItem; onClose: () =>
       <div className="flex items-start gap-4">
         {item.photo ? null : <DishPhoto item={item} emojiClassName="text-5xl" className="size-20 shrink-0 rounded-2xl" />}
         <div className="flex-1">
-          <h3 className="text-xl font-bold">{pick(item.name)}</h3>
+          <h3 className="font-display text-xl font-bold">{pick(item.name)}</h3>
+          <PriceTag item={item} rate={restaurant.lbpRate} className="mt-1 text-base font-bold" />
           <p className="mt-1 text-sm text-muted">{pick(item.description)}</p>
           <p className="mt-1 text-xs text-muted">{pick(item.ingredients)}</p>
           {item.model3d ? (
@@ -401,6 +688,8 @@ function ItemSheet({ item, onClose, onView3d }: { item: MenuItem; onClose: () =>
         </fieldset>
       ))}
 
+      {has("ordering") ? (
+      <>
       <label className="mt-5 block text-sm font-semibold">
         {t("note")}
         <input
@@ -426,6 +715,10 @@ function ItemSheet({ item, onClose, onView3d }: { item: MenuItem; onClose: () =>
           <Money value={unitPrice * quantity} showLbp={false} rate={restaurant.lbpRate} />
         </Button>
       </div>
+      </>
+      ) : (
+        <p className="mt-5 rounded-2xl bg-white p-4 text-center text-sm text-muted">{t("askStaffToOrder")}</p>
+      )}
     </Sheet>
   );
 }

@@ -1,5 +1,10 @@
+import { FeatureGate } from "@/features/dashboard/dashboard-shell";
 import { OrdersBoard } from "@/features/dashboard/orders-board";
 
 export default function DashboardOrdersPage() {
-  return <OrdersBoard />;
+  return (
+    <FeatureGate feature="ordering">
+      <OrdersBoard />
+    </FeatureGate>
+  );
 }

@@ -1,3 +1,4 @@
+import { basePrice } from "./menu";
 import { roundMoney, summarizeItemSales } from "./store";
 import type { Order, Payment, Restaurant, Review } from "./types";
 
@@ -138,7 +139,8 @@ export function buildBusinessSnapshot(
     menu: restaurant.items.map((item) => ({
       item: item.name.en,
       category: restaurant.categories.find((category) => category.id === item.categoryId)?.name.en,
-      price: item.price,
+      price: basePrice(item),
+      ...(basePrice(item) < item.price ? { regularPrice: item.price } : {}),
       available: item.available,
     })),
   };

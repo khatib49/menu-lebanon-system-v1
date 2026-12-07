@@ -1,5 +1,9 @@
 import { dishMedia } from "./dish-media";
-import type { ModifierGroup, Restaurant } from "./types";
+import { addDaysIso, addPeriod, defaultBrand } from "./platform";
+import type { BusinessType, EntityAccount, LocalizedText, MenuItem, ModifierGroup, Restaurant } from "./types";
+
+/** The sample restaurant with full demo data (history, customers, open tables). */
+export const DEMO_SLUG = "beit-beirut";
 
 const spiceLevel: ModifierGroup = {
   id: "spice",
@@ -39,7 +43,11 @@ const portion: ModifierGroup = {
 /** Demo restaurant used until a real backend is connected. */
 export function createDemoRestaurant(): Restaurant {
   const restaurant: Restaurant = {
-    slug: "beit-beirut",
+    slug: DEMO_SLUG,
+    type: "restaurant",
+    brand: { ...defaultBrand("restaurant"), cover: "/photos/mixed-grill.jpg" },
+    suspended: false,
+    createdAt: "2026-08-01T09:00:00.000Z",
     name: { ar: "بيت بيروت", en: "Beit Beirut" },
     tagline: { ar: "مطبخ لبناني بيتي", en: "Lebanese home kitchen" },
     address: { ar: "مار مخايل، بيروت", en: "Mar Mikhael, Beirut" },
@@ -56,13 +64,13 @@ export function createDemoRestaurant(): Restaurant {
       friendPercent: 20,
     },
     categories: [
-      { id: "cold-mezze", name: { ar: "مازة باردة", en: "Cold mezze" } },
-      { id: "hot-mezze", name: { ar: "مازة سخنة", en: "Hot mezze" } },
-      { id: "manakish", name: { ar: "مناقيش", en: "Manakish" } },
-      { id: "grills", name: { ar: "مشاوي", en: "Grills" } },
-      { id: "sandwiches", name: { ar: "سندويشات", en: "Sandwiches" } },
-      { id: "desserts", name: { ar: "حلويات", en: "Desserts" } },
-      { id: "drinks", name: { ar: "مشروبات", en: "Drinks" } },
+      { id: "cold-mezze", name: { ar: "مازة باردة", en: "Cold mezze" }, tagline: { ar: "طازة ومنعشة", en: "Fresh and zesty" }, banner: "/photos/fattoush.jpg" },
+      { id: "hot-mezze", name: { ar: "مازة سخنة", en: "Hot mezze" }, tagline: { ar: "مقرمشة وسخنة", en: "Crispy and hot" }, banner: "/photos/kibbeh.jpg" },
+      { id: "manakish", name: { ar: "مناقيش", en: "Manakish" }, tagline: { ar: "من الفرن عالطاولة", en: "Straight from the oven" }, banner: "/photos/zaatar.jpg" },
+      { id: "grills", name: { ar: "مشاوي", en: "Grills" }, tagline: { ar: "على الفحم", en: "Over charcoal" }, banner: "/photos/mixed-grill.jpg" },
+      { id: "sandwiches", name: { ar: "سندويشات", en: "Sandwiches" }, tagline: { ar: "عالسريع وطيبة", en: "Quick and tasty" }, banner: "/photos/shawarma-chicken.jpg" },
+      { id: "desserts", name: { ar: "حلويات", en: "Desserts" }, tagline: { ar: "ختمها بحلو", en: "Finish on something sweet" }, banner: "/photos/knefeh.jpg" },
+      { id: "drinks", name: { ar: "مشروبات", en: "Drinks" }, tagline: { ar: "باردة وسخنة", en: "Cold and hot" }, banner: "/photos/lemonade.jpg" },
     ],
     items: [
       {
@@ -186,6 +194,7 @@ export function createDemoRestaurant(): Restaurant {
         description: { ar: "شيش طاووق، كفتة ولحم مع بطاطا وثوم", en: "Shish taouk, kafta and lamb with fries and garlic" },
         ingredients: { ar: "دجاج، كفتة، لحم غنم، بطاطا، ثوم، خبز", en: "chicken, kafta, lamb, fries, garlic sauce, bread" },
         price: 18,
+        offerPrice: 15,
         emoji: "🍢",
         available: true,
         popular: true,
@@ -243,6 +252,7 @@ export function createDemoRestaurant(): Restaurant {
         description: { ar: "بالكعكة والقطر", en: "Cheese knefeh in sesame bread with syrup" },
         ingredients: { ar: "سميد، جبنة عكاوي، قطر، كعكة بالسمسم", en: "semolina, akkawi cheese, sugar syrup, sesame bread" },
         price: 5,
+        offerPrice: 4,
         emoji: "🍰",
         available: true,
         popular: true,
@@ -265,6 +275,7 @@ export function createDemoRestaurant(): Restaurant {
         description: { ar: "طازجة", en: "Freshly squeezed" },
         ingredients: { ar: "حامض، سكر، نعنع، ثلج", en: "lemon, sugar, mint, ice" },
         price: 3.5,
+        offerPrice: 2.5,
         emoji: "🍋",
         available: true,
       },
@@ -304,4 +315,161 @@ export function createDemoRestaurant(): Restaurant {
   // Real photos (and 3D plates made from them) for the sample dishes; see lib/dish-media.ts.
   restaurant.items = restaurant.items.map((item) => ({ ...item, ...dishMedia[item.id] }));
   return restaurant;
+}
+
+type SampleItem = [id: string, categoryIndex: number, name: LocalizedText, description: LocalizedText, price: number, emoji: string, offerPrice?: number];
+
+/** A business as the super admin creates it: default look for its type, default categories, empty history. */
+export function buildEntity(input: {
+  slug: string;
+  type: BusinessType;
+  name: LocalizedText;
+  tagline?: LocalizedText;
+  address?: LocalizedText;
+  tableCount: number;
+  categories?: Array<{ name: LocalizedText }>;
+  items?: SampleItem[];
+  now: Date;
+}): Restaurant {
+  const categories = (input.categories ?? []).map((category, index) => ({ id: `c${index + 1}`, name: category.name }));
+  const items: MenuItem[] = (input.items ?? []).map(([id, categoryIndex, name, description, price, emoji, offerPrice]) => ({
+    id,
+    categoryId: categories[categoryIndex].id,
+    name,
+    description,
+    ingredients: { ar: "", en: "" },
+    price,
+    offerPrice,
+    emoji,
+    available: true,
+  }));
+  return {
+    slug: input.slug,
+    type: input.type,
+    brand: defaultBrand(input.type),
+    suspended: false,
+    createdAt: input.now.toISOString(),
+    name: input.name,
+    tagline: input.tagline ?? { ar: "", en: "" },
+    address: input.address ?? { ar: "", en: "" },
+    lbpRate: 89500,
+    vatPercent: 11,
+    tipPresets: [0, 5, 10, 15],
+    tableCount: input.tableCount,
+    rewards: {
+      appetizerCategoryIds: categories.slice(0, 1).map((category) => category.id),
+      dessertCategoryIds: categories.slice(-1).map((category) => category.id),
+      validDays: 14,
+      extensionDays: 7,
+      birthdayWindowDays: 7,
+      friendPercent: 20,
+    },
+    categories,
+    items,
+  };
+}
+
+/** A few more businesses so the super admin sees different types and subscription states. */
+export function createSampleEntities(now: Date): Array<{ entity: Restaurant; account: EntityAccount }> {
+  const trialStart = new Date(addDaysIso(now, -5));
+  const pharmacyStart = new Date(addDaysIso(now, -40));
+  const bakeryStart = new Date(addDaysIso(now, -20));
+  return [
+    {
+      entity: buildEntity({
+        slug: "najmeh-coffee",
+        type: "cafe",
+        name: { ar: "قهوة نجمة", en: "Najmeh Coffee" },
+        tagline: { ar: "قهوة مختصة في الجمّيزة", en: "Specialty coffee in Gemmayze" },
+        address: { ar: "الجمّيزة، بيروت", en: "Gemmayze, Beirut" },
+        tableCount: 8,
+        now: trialStart,
+        categories: [
+          { name: { ar: "قهوة", en: "Coffee" } },
+          { name: { ar: "مشروبات باردة", en: "Cold drinks" } },
+          { name: { ar: "حلويات ومعجنات", en: "Pastries" } },
+        ],
+        items: [
+          ["espresso", 0, { ar: "إسبريسو", en: "Espresso" }, { ar: "جرعة مزدوجة", en: "Double shot" }, 3, "☕"],
+          ["flat-white", 0, { ar: "فلات وايت", en: "Flat white" }, { ar: "حليب مخملي", en: "Silky milk" }, 4.5, "☕"],
+          ["iced-latte", 1, { ar: "آيس لاتيه", en: "Iced latte" }, { ar: "مع حليب الشوفان عند الطلب", en: "Oat milk on request" }, 5, "🧋", 4],
+          ["lemon-mint", 1, { ar: "ليموناضة بالنعنع", en: "Mint lemonade" }, { ar: "طازجة", en: "Freshly squeezed" }, 4, "🍋"],
+          ["croissant", 2, { ar: "كرواسان زعتر", en: "Za'atar croissant" }, { ar: "زبدة وزعتر", en: "Butter and za'atar" }, 3.5, "🥐"],
+          ["cookie", 2, { ar: "كوكيز شوكولا", en: "Chocolate cookie" }, { ar: "طرية من جوّا", en: "Soft inside" }, 2.5, "🍪"],
+        ],
+      }),
+      account: {
+        owner: { name: "Nour Khalil", email: "nour@najmeh.demo", phone: "+96171000002" },
+        subscription: { planId: "pro", cycle: "monthly", status: "trial", startedAt: trialStart.toISOString(), trialEndsAt: addDaysIso(trialStart, 14), payments: [] },
+      },
+    },
+    {
+      entity: buildEntity({
+        slug: "pharmacie-hamra",
+        type: "pharmacy",
+        name: { ar: "صيدلية الحمرا", en: "Pharmacie Hamra" },
+        tagline: { ar: "صحتك أولا", en: "Your health first" },
+        address: { ar: "الحمرا، بيروت", en: "Hamra, Beirut" },
+        tableCount: 2,
+        now: pharmacyStart,
+        categories: [
+          { name: { ar: "عناية بالبشرة", en: "Skin care" } },
+          { name: { ar: "فيتامينات", en: "Vitamins" } },
+          { name: { ar: "الأم والطفل", en: "Mother & baby" } },
+        ],
+        items: [
+          ["sunscreen", 0, { ar: "واقي شمس SPF 50", en: "Sunscreen SPF 50" }, { ar: "للبشرة الحساسة", en: "For sensitive skin" }, 18, "🧴", 14],
+          ["moisturizer", 0, { ar: "كريم مرطب", en: "Moisturising cream" }, { ar: "٥٠ مل", en: "50 ml" }, 12, "🧴"],
+          ["vitamin-d", 1, { ar: "فيتامين د ١٠٠٠", en: "Vitamin D 1000 IU" }, { ar: "٦٠ قرص", en: "60 tablets" }, 9, "💊"],
+          ["omega-3", 1, { ar: "أوميغا ٣", en: "Omega-3" }, { ar: "٩٠ كبسولة", en: "90 capsules" }, 15, "💊"],
+          ["diapers", 2, { ar: "حفاضات مقاس ٣", en: "Diapers size 3" }, { ar: "٤٤ حبة", en: "44 pieces" }, 16, "🍼"],
+        ],
+      }),
+      account: {
+        owner: { name: "Dr. Maya Saad", email: "maya@pharmaciehamra.demo", phone: "+96103000003" },
+        subscription: {
+          planId: "starter",
+          cycle: "monthly",
+          status: "active",
+          startedAt: pharmacyStart.toISOString(),
+          currentPeriodEnd: addPeriod(addPeriod(pharmacyStart, "monthly"), "monthly").toISOString(),
+          payments: [0, 1].map((index) => {
+            const periodStart = index === 0 ? pharmacyStart : addPeriod(pharmacyStart, "monthly");
+            return {
+              id: `sub_ph${index}`,
+              amount: 19,
+              cycle: "monthly" as const,
+              periodStart: periodStart.toISOString(),
+              periodEnd: addPeriod(periodStart, "monthly").toISOString(),
+              paidAt: periodStart.toISOString(),
+            };
+          }),
+        },
+      },
+    },
+    {
+      entity: buildEntity({
+        slug: "furn-el-saha",
+        type: "bakery",
+        name: { ar: "فرن الساحة", en: "Furn el Saha" },
+        tagline: { ar: "مناقيش عالحطب", en: "Wood-fired manakish" },
+        address: { ar: "الأشرفية، بيروت", en: "Achrafieh, Beirut" },
+        tableCount: 6,
+        now: bakeryStart,
+        categories: [
+          { name: { ar: "مناقيش", en: "Manakish" } },
+          { name: { ar: "حلويات", en: "Sweets" } },
+        ],
+        items: [
+          ["zaatar-oven", 0, { ar: "منقوشة زعتر", en: "Za'atar manousheh" }, { ar: "عالحطب", en: "Wood-fired" }, 2, "🫓"],
+          ["cheese-oven", 0, { ar: "منقوشة جبنة", en: "Cheese manousheh" }, { ar: "عكاوي", en: "Akkawi cheese" }, 3, "🧀"],
+          ["maamoul", 1, { ar: "معمول", en: "Maamoul" }, { ar: "بالتمر", en: "Date-filled" }, 1.5, "🍪"],
+        ],
+      }),
+      account: {
+        owner: { name: "Georges Abi Nader", email: "georges@furnelsaha.demo" },
+        subscription: { planId: "starter", cycle: "monthly", status: "trial", startedAt: bakeryStart.toISOString(), trialEndsAt: addDaysIso(bakeryStart, 14), payments: [] },
+      },
+    },
+  ];
 }

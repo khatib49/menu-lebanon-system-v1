@@ -1,3 +1,4 @@
+import { basePrice } from "./menu";
 import type { BusinessSnapshot } from "./analytics";
 import type { BillLine, Locale, OrderLine, Restaurant } from "./types";
 
@@ -40,7 +41,8 @@ function describeMenu(restaurant: Restaurant): string {
           name: item.name,
           description: item.description.en,
           ingredients: item.ingredients.en,
-          priceUsd: item.price,
+          priceUsd: basePrice(item),
+          ...(basePrice(item) < item.price ? { hotOfferWasUsd: item.price } : {}),
           tags: item.tags ?? [],
           popular: Boolean(item.popular),
           available: item.available,

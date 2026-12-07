@@ -14,6 +14,9 @@ const copy = {
       "طاولة يعطي كل طاولة في مطعمك رمز QR. الزبون يفتح المنيو، يطلب، يقسّم الفاتورة مع أصحابه، يترك إكرامية ويدفع بدون انتظار.",
     tryGuest: "جرّب كزبون (طاولة ٣)",
     tryDashboard: "لوحة تحكم المطعم",
+    signIn: "دخول أصحاب الأنشطة",
+    otherDemos: "أنشطة أخرى على المنصة: مقهى، صيدلية، فرن",
+    superAdmin: "لوحة المشرف العام",
     features: [
       ["QR لكل طاولة", "رمز خاص بكل طاولة يفتح المنيو والفاتورة"],
       ["منيو رقمي", "عربي وإنكليزي، بالدولار والليرة"],
@@ -29,6 +32,9 @@ const copy = {
       "Tawla gives every table in your restaurant a QR code. Guests open the menu, order, split the bill with friends, tip and pay without waiting.",
     tryGuest: "Try it as a guest (table 3)",
     tryDashboard: "Restaurant dashboard",
+    signIn: "Business sign-in",
+    otherDemos: "Other businesses on the platform: a coffee shop, a pharmacy, a bakery",
+    superAdmin: "Super admin panel",
     features: [
       ["QR per table", "A unique code that opens the menu and that table's bill"],
       ["Digital menu", "Arabic and English, in USD and LBP"],
@@ -50,7 +56,12 @@ export function LandingScreen() {
     <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 py-6">
       <header className="flex items-center justify-between">
         <Logo className="text-lg" />
-        <LanguageToggle />
+        <div className="flex items-center gap-2">
+          <Link href="/login" className="rounded-full border border-sand bg-white px-3 py-1.5 text-xs font-semibold hover:bg-sand/50">
+            {text.signIn}
+          </Link>
+          <LanguageToggle />
+        </div>
       </header>
 
       <section className="py-16 text-center md:py-24">
@@ -64,7 +75,7 @@ export function LandingScreen() {
             {text.tryGuest}
           </Link>
           <Link
-            href={`/dashboard/${demoSlug}`}
+            href={`/login?next=/dashboard/${demoSlug}`}
             className="rounded-2xl border border-sand bg-white px-6 py-3.5 font-semibold hover:bg-sand/50"
           >
             {text.tryDashboard}
@@ -85,6 +96,24 @@ export function LandingScreen() {
             </div>
           );
         })}
+      </section>
+
+      <section className="mt-10 rounded-3xl border border-sand bg-white p-6">
+        <h2 className="font-bold">{text.otherDemos}</h2>
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          {[
+            ["najmeh-coffee", "☕ Najmeh Coffee"],
+            ["pharmacie-hamra", "💊 Pharmacie Hamra"],
+            ["furn-el-saha", "🥐 Furn el Saha"],
+          ].map(([slug, label]) => (
+            <Link key={slug} href={`/r/${slug}/t/1/menu`} className="rounded-full bg-cream px-4 py-2 font-medium hover:bg-sand/60">
+              {label}
+            </Link>
+          ))}
+          <Link href="/admin" className="rounded-full bg-ink px-4 py-2 font-medium text-white">
+            {text.superAdmin}
+          </Link>
+        </div>
       </section>
 
       <footer className="mt-auto pt-16 text-center text-xs text-muted">Tawla · Beirut</footer>

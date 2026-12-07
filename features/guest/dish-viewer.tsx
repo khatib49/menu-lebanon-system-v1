@@ -1,5 +1,6 @@
 "use client";
 
+import { basePrice } from "@/lib/menu";
 import { Box, ScanLine, X } from "lucide-react";
 import { DishModel } from "@/components/model-viewer";
 import { useLocale } from "@/components/locale-provider";
@@ -50,7 +51,7 @@ export function DishViewer({ item, onClose }: { item: MenuItem; onClose: () => v
               <h2 className="text-xl font-bold">{pick(item.name)}</h2>
               <p className="mt-1 text-sm text-muted">{pick(item.ingredients)}</p>
             </div>
-            <Money value={item.price} rate={restaurant.lbpRate} className="items-end text-lg font-bold" />
+            <Money value={basePrice(item)} rate={restaurant.lbpRate} className="items-end text-lg font-bold" />
           </div>
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-muted">{t("arHint")}</p>

@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, use, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { ChefHat, LayoutDashboard, QrCode, Sparkles, Users, UtensilsCrossed } from "lucide-react";
+import { ChefHat, CreditCard, LayoutDashboard, Lock, LogOut, Palette, QrCode, Sparkles, Users, UtensilsCrossed } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Logo, Spinner, cn } from "@/components/ui";
-import { api } from "@/lib/api-client";
+import { ApiError, api } from "@/lib/api-client";
+import { fill } from "@/lib/i18n";
+import type { FeatureKey } from "@/lib/types";
+import { useSignOut } from "@/features/auth/login-screen";
 import type { DashboardData } from "@/lib/types";
 import { ServiceAlerts } from "./service-alerts";
 
@@ -30,36 +33,45 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
   const { slug } = use(params);
   const { t, pick } = useLocale();
   const pathname = usePathname();
+  const router = useRouter();
+  const signOut = useSignOut("/login");
   const [data, setData] = useState<DashboardData | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const refresh = useCallback(
+  const load = useCallback(
     () =>
       api<DashboardData>(`/api/restaurants/${slug}/dashboard`)
         .then(setData)
-        .catch(() => setFailed(true)),
-    [slug],
+        .catch((error: unknown) => {
+          // Not signed in (or another business's owner): go to the sign-in page and come back here after.
+          if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+            router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+            return;
+          }
+          setFailed(true);
+        }),
+    [slug, router],
   );
+  const refresh = load;
 
   useEffect(() => {
-    const poll = () =>
-      api<DashboardData>(`/api/restaurants/${slug}/dashboard`)
-        .then(setData)
-        .catch(() => setFailed(true));
-    poll();
-    const interval = window.setInterval(poll, 4000);
+    void load();
+    const interval = window.setInterval(load, 4000);
     return () => window.clearInterval(interval);
-  }, [slug]);
+  }, [load]);
 
   const base = `/dashboard/${slug}`;
   const newOrders = data?.orders.filter((order) => order.status === "new").length ?? 0;
-  const links = [
+  const features = data?.restaurant.access.features ?? [];
+  const links: Array<{ href: string; label: string; icon: typeof ChefHat; badge: number; feature?: FeatureKey }> = [
     { href: base, label: t("overview"), icon: LayoutDashboard, badge: 0 },
-    { href: `${base}/orders`, label: t("orders"), icon: ChefHat, badge: newOrders },
-    { href: `${base}/customers`, label: t("customers"), icon: Users, badge: data?.stats.pendingMessages ?? 0 },
-    { href: `${base}/assistant`, label: t("aiAssistant"), icon: Sparkles, badge: 0 },
-    { href: `${base}/menu`, label: t("menu"), icon: UtensilsCrossed, badge: 0 },
+    { href: `${base}/orders`, label: t("orders"), icon: ChefHat, badge: newOrders, feature: "ordering" },
+    { href: `${base}/customers`, label: t("customers"), icon: Users, badge: data?.stats.pendingMessages ?? 0, feature: "rewards" },
+    { href: `${base}/assistant`, label: t("aiAssistant"), icon: Sparkles, badge: 0, feature: "ai_business_assistant" },
+    { href: `${base}/menu`, label: t("menuEditor"), icon: UtensilsCrossed, badge: 0 },
+    { href: `${base}/brand`, label: t("brandDesign"), icon: Palette, badge: 0 },
     { href: `${base}/tables`, label: t("tablesAndQr"), icon: QrCode, badge: 0 },
+    { href: `${base}/plan`, label: t("planAndSettings"), icon: CreditCard, badge: 0 },
   ];
 
   return (
@@ -72,13 +84,19 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
           <LanguageToggle className="lg:hidden" />
         </div>
         {data ? (
-          <div className="hidden rounded-2xl bg-cedar-soft p-4 lg:block">
-            <p className="text-xs text-muted">{t("dashboard")}</p>
-            <p className="font-bold text-cedar">{pick(data.restaurant.name)}</p>
+          <div className="hidden items-center gap-3 rounded-2xl bg-cedar-soft p-4 lg:flex">
+            {data.restaurant.brand.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={data.restaurant.brand.logo} alt="" className="size-10 rounded-xl bg-white object-contain p-0.5" />
+            ) : null}
+            <span className="min-w-0">
+              <span className="block text-xs text-muted">{t("dashboard")}</span>
+              <span className="block truncate font-bold text-cedar">{pick(data.restaurant.name)}</span>
+            </span>
           </div>
         ) : null}
         <nav className="flex gap-1 overflow-x-auto lg:flex-col">
-          {links.map(({ href, label, icon: Icon, badge }) => (
+          {links.map(({ href, label, icon: Icon, badge, feature }) => (
             <Link
               key={href}
               href={href}
@@ -89,6 +107,7 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
             >
               <Icon className="size-4" />
               <span className="flex-1">{label}</span>
+              {feature && data && !features.includes(feature) ? <Lock className="size-3.5 opacity-60" aria-label={t("notInPlan")} /> : null}
               {badge > 0 ? (
                 <span className="grid min-w-5 place-items-center rounded-full bg-terracotta px-1.5 text-[11px] font-bold text-white">
                   {badge}
@@ -97,13 +116,24 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
             </Link>
           ))}
         </nav>
-        <LanguageToggle className="mt-auto hidden self-start lg:inline-flex" />
+        <div className="mt-auto hidden items-center gap-2 lg:flex">
+          <LanguageToggle />
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-sand px-3 py-1.5 text-xs font-medium hover:bg-sand/60"
+          >
+            <LogOut className="size-3.5" />
+            {t("signOut")}
+          </button>
+        </div>
       </aside>
       <main className="min-w-0 flex-1 p-4 lg:p-8">
         {failed && !data ? (
           <p className="py-24 text-center text-muted">{t("somethingWrong")}</p>
         ) : data ? (
           <DashboardContext.Provider value={{ slug, data, refresh }}>
+            <AccessBanner />
             <ServiceAlerts />
             {children}
           </DashboardContext.Provider>
@@ -111,6 +141,61 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
           <Spinner />
         )}
       </main>
+    </div>
+  );
+}
+
+/** Trial countdown, or a warning once the subscription has ended. */
+function AccessBanner() {
+  const { t, pick } = useLocale();
+  const { data, slug } = useDashboard();
+  const { access } = data.restaurant;
+  if (access.status === "active" && (access.daysLeft ?? 99) > 14) {
+    return null;
+  }
+  const ended = access.status === "expired" || access.status === "suspended";
+  const text =
+    access.status === "trial"
+      ? fill(t("trialDaysLeft"), { days: access.daysLeft ?? 0, plan: pick(access.planName) })
+      : access.status === "suspended"
+        ? t("accountSuspended")
+        : access.status === "expired"
+          ? t("subscriptionEnded")
+          : fill(t("renewsSoon"), { days: access.daysLeft ?? 0 });
+  return (
+    <Link
+      href={`/dashboard/${slug}/plan`}
+      className={cn(
+        "no-print mb-4 flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium",
+        ended ? "bg-terracotta-soft text-terracotta" : "bg-gold/15 text-ink",
+      )}
+    >
+      <CreditCard className="size-4 shrink-0" />
+      <span className="flex-1">{text}</span>
+      <span className="font-semibold underline">{t("seePlan")}</span>
+    </Link>
+  );
+}
+
+/** Shows a page only when the plan includes its feature; otherwise explains how to get it. */
+export function FeatureGate({ feature, children }: { feature: FeatureKey; children: ReactNode }) {
+  const { t, pick } = useLocale();
+  const { data, slug } = useDashboard();
+  if (data.restaurant.access.features.includes(feature)) {
+    return children;
+  }
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-20 text-center">
+      <span className="grid size-14 place-items-center rounded-2xl bg-sand text-muted">
+        <Lock className="size-6" />
+      </span>
+      <h1 className="text-xl font-bold">{t("lockedFeature")}</h1>
+      <p className="text-sm text-muted">
+        {pick(data.restaurant.access.planName)} · {t("upgradeHint")}
+      </p>
+      <Link href={`/dashboard/${slug}/plan`} className="font-semibold text-cedar underline">
+        {t("seePlan")}
+      </Link>
     </div>
   );
 }

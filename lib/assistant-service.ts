@@ -11,7 +11,7 @@ import {
   type GuestAssistantReply,
 } from "./assistant";
 import { askClaude } from "./claude";
-import { getBill, getHistory, getRestaurant, getTableOrders, StoreError } from "./store";
+import { getBill, getHistory, getRestaurant, getTableOrders, requireFeature, StoreError } from "./store";
 import type { Locale } from "./types";
 
 function readLocale(value: unknown): Locale {
@@ -62,6 +62,7 @@ function parseGuestReply(text: string, slug: string): GuestAssistantReply {
 
 /** Guest menu assistant: chat, or suggestions right after an order ("upsell"). */
 export async function answerGuest(slug: string, table: number, body: Record<string, unknown>): Promise<GuestAssistantReply> {
+  requireFeature(slug, "ai_menu_assistant");
   const restaurant = getRestaurant(slug);
   const locale = readLocale(body.locale);
   const billLines = getBill(slug, table)?.lines ?? [];
@@ -88,6 +89,7 @@ export async function answerGuest(slug: string, table: number, body: Record<stri
 
 /** Owner business assistant over the sales, orders, payments and reviews history. */
 export async function answerOwner(slug: string, body: Record<string, unknown>): Promise<{ reply: string }> {
+  requireFeature(slug, "ai_business_assistant");
   const { restaurant, orders, payments, reviews } = getHistory(slug);
   const snapshot = buildBusinessSnapshot(restaurant, orders, payments, reviews);
   const reply = await askClaude({

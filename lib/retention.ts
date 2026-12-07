@@ -1,3 +1,4 @@
+import { DEMO_SLUG } from "./seed";
 import {
   addDays,
   endOfDay,
@@ -18,6 +19,7 @@ import {
   createRandom,
   getRestaurant,
   getStore,
+  requireFeature,
   newId,
   StoreError,
   summarizeBill,
@@ -117,7 +119,7 @@ function birthdayWindow(restaurant: Restaurant, birthday: Birthday, now: Date): 
  */
 export function runRetention(slug: string, now = new Date()): void {
   const restaurant = getRestaurant(slug);
-  const store = getStore();
+  const store = getStore(slug);
   seedCustomers(store, restaurant, now);
 
   for (const voucher of store.vouchers) {
@@ -185,8 +187,9 @@ export type JoinResult =
 
 /** Rewards sign-up from the menu popup or a friend's invite link. */
 export function joinRewards(slug: string, input: JoinInput, now = new Date()): JoinResult {
+  requireFeature(slug, "rewards");
   const restaurant = getRestaurant(slug);
-  const store = getStore();
+  const store = getStore(slug);
   runRetention(slug, now);
 
   const name = typeof input.name === "string" ? input.name.trim().replace(/\s+/g, " ") : "";
@@ -287,8 +290,9 @@ function addTablePerson(store: Store, slug: string, table: number, customer: Cus
 
 /** Who invited the friend opening an invite link (first name only). */
 export function getInvite(slug: string, inviteCode: string): { firstName: string; percent: number } {
+  requireFeature(slug, "rewards");
   const restaurant = getRestaurant(slug);
-  const referrer = getStore().customers.find((customer) => customer.inviteCode === normalizeCode(inviteCode));
+  const referrer = getStore(slug).customers.find((customer) => customer.inviteCode === normalizeCode(inviteCode));
   if (!referrer) {
     throw new StoreError("This invite link is not valid", 404);
   }
@@ -297,22 +301,24 @@ export function getInvite(slug: string, inviteCode: string): { firstName: string
 
 /** Status of the codes saved on a guest's phone. */
 export function lookupVouchers(slug: string, codes: unknown): PublicVoucher[] {
+  requireFeature(slug, "rewards");
   const restaurant = getRestaurant(slug);
   runRetention(slug);
   if (!Array.isArray(codes)) {
     return [];
   }
-  const store = getStore();
+  const store = getStore(slug);
   const wanted = new Set(codes.slice(0, 20).filter((code): code is string => typeof code === "string").map(normalizeCode));
   return store.vouchers.filter((voucher) => wanted.has(voucher.code)).map((voucher) => toPublic(voucher, store, restaurant));
 }
 
 /** Applies a reward code to a table's open bill (by the guest, or by staff from the dashboard). */
 export function redeemVoucher(slug: string, table: number, rawCode: unknown, now = new Date()): BillView {
+  requireFeature(slug, "rewards");
   const restaurant = getRestaurant(slug);
   assertTable(restaurant, table);
   runRetention(slug, now);
-  const store = getStore();
+  const store = getStore(slug);
 
   const code = typeof rawCode === "string" ? normalizeCode(rawCode) : "";
   const voucher = store.vouchers.find((candidate) => candidate.code === code);
@@ -391,7 +397,7 @@ export function redeemVoucher(slug: string, table: number, rawCode: unknown, now
 /** Everything the dashboard's Customers page shows. */
 export function getCustomers(slug: string, now = new Date()): CustomersData {
   runRetention(slug, now);
-  const store = getStore();
+  const store = getStore(slug);
   const weekAgo = addDays(now, -7).toISOString();
   const customers = [...store.customers]
     .sort((first, second) => second.createdAt.localeCompare(first.createdAt))
@@ -432,7 +438,7 @@ export function getCustomers(slug: string, now = new Date()): CustomersData {
 
 export function markMessageSent(slug: string, messageId: string): OutboxMessage {
   getRestaurant(slug);
-  const message = getStore().messages.find((candidate) => candidate.id === messageId);
+  const message = getStore(slug).messages.find((candidate) => candidate.id === messageId);
   if (!message) {
     throw new StoreError("Message not found", 404);
   }
@@ -447,9 +453,10 @@ export type ServiceInput = { type?: unknown; personName?: unknown; timing?: unkn
 
 /** "Call the waiter", "bring the bill" or "birthday cake for …" from a table. */
 export function createServiceRequest(slug: string, table: number, input: ServiceInput): ServiceRequest {
+  requireFeature(slug, "table_service");
   const restaurant = getRestaurant(slug);
   assertTable(restaurant, table);
-  const store = getStore();
+  const store = getStore(slug);
   const type = input.type as ServiceRequestType;
   if (!serviceTypes.includes(type)) {
     throw new StoreError("Unknown request");
@@ -483,7 +490,7 @@ export function createServiceRequest(slug: string, table: number, input: Service
 export function getTableService(slug: string, table: number): { requests: ServiceRequest[]; people: TablePerson[] } {
   const restaurant = getRestaurant(slug);
   assertTable(restaurant, table);
-  const store = getStore();
+  const store = getStore(slug);
   const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   return {
     requests: store.serviceRequests.filter(
@@ -495,7 +502,7 @@ export function getTableService(slug: string, table: number): { requests: Servic
 
 export function completeServiceRequest(slug: string, requestId: string): ServiceRequest {
   getRestaurant(slug);
-  const request = getStore().serviceRequests.find((candidate) => candidate.id === requestId);
+  const request = getStore(slug).serviceRequests.find((candidate) => candidate.id === requestId);
   if (!request) {
     throw new StoreError("Request not found", 404);
   }
@@ -522,6 +529,10 @@ function seedCustomers(store: Store, restaurant: Restaurant, now: Date): void {
     return;
   }
   store.customersSeeded = true;
+  // Only the demo restaurant comes with sample members; new businesses start empty.
+  if (restaurant.slug !== DEMO_SLUG) {
+    return;
+  }
   const random = createRandom(961);
   const { validDays, extensionDays } = restaurant.rewards;
 

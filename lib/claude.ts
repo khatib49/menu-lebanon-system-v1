@@ -14,9 +14,12 @@ function getClient(): Anthropic {
   }
 }
 
+/** A chat turn; user turns may also carry images (e.g. a logo to review). */
+export type ClaudeMessage = ChatMessage | { role: "user"; content: Anthropic.Beta.BetaContentBlockParam[] };
+
 type AskOptions = {
   system: string;
-  messages: ChatMessage[];
+  messages: ClaudeMessage[];
   effort: "low" | "medium" | "high";
   /** When set, Claude answers with JSON that follows this schema. */
   schema?: Record<string, unknown>;

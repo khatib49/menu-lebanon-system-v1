@@ -11,23 +11,35 @@ import { ServicePanel } from "./service";
 
 export function GuestHome() {
   const { t, pick } = useLocale();
-  const { restaurant, table, bill, basePath } = useGuest();
+  const { restaurant, table, bill, basePath, has, words } = useGuest();
+  const { brand } = restaurant;
   const openBill = bill?.status === "open" ? bill : null;
 
   return (
     <main className="flex flex-1 flex-col">
       <section className="relative overflow-hidden rounded-b-[2.5rem] bg-cedar px-6 pb-10 pt-5 text-white">
+        {brand.cover ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={brand.cover} alt="" className="absolute inset-0 size-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/15" />
+          </>
+        ) : null}
         <div className="pointer-events-none absolute -end-16 -top-16 size-56 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -bottom-24 -start-10 size-56 rounded-full bg-gold/20" />
         <div className="relative flex items-center justify-between">
           <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium">
-            {t("table")} {table}
+            {pick(words.spot)} {table}
           </span>
           <LanguageToggle className="border-white/30 bg-white/10 text-white hover:bg-white/20" />
         </div>
         <div className="relative mt-10">
+          {brand.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={brand.logo} alt="" className="mb-3 size-16 rounded-2xl bg-white object-contain p-1 shadow-lg" />
+          ) : null}
           <p className="text-sm text-white/75">{t("welcome")}</p>
-          <h1 className="mt-1 text-3xl font-bold">{pick(restaurant.name)}</h1>
+          <h1 className="mt-1 font-display text-3xl font-bold">{pick(restaurant.name)}</h1>
           <p className="mt-1 text-white/80">{pick(restaurant.tagline)}</p>
           <p className="mt-3 inline-flex items-center gap-1 text-xs text-white/70">
             <MapPin className="size-3.5" />
@@ -37,7 +49,7 @@ export function GuestHome() {
       </section>
 
       <section className="relative z-10 -mt-6 flex flex-col gap-3 px-5">
-        {openBill ? (
+        {openBill && has("payments") ? (
           <Link
             href={`${basePath}/pay`}
             className="flex items-center gap-4 rounded-3xl border border-sand bg-white p-4 shadow-md"
@@ -64,22 +76,24 @@ export function GuestHome() {
           <span className="grid size-12 place-items-center rounded-2xl bg-cedar-soft text-cedar">
             <BookOpen className="size-6" />
           </span>
-          <span className="flex-1 font-semibold">{t("viewMenu")}</span>
+          <span className="flex-1 font-semibold">{t("browse")} {pick(words.menu)}</span>
         </Link>
 
-        <Link
-          href={`${basePath}/pay`}
-          className="flex items-center gap-4 rounded-3xl border border-sand bg-white p-4 shadow-sm"
-        >
-          <span className="grid size-12 place-items-center rounded-2xl bg-sand text-ink">
-            <CreditCard className="size-6" />
-          </span>
-          <span className="flex-1 font-semibold">{t("payBill")}</span>
-        </Link>
+        {has("payments") ? (
+          <Link
+            href={`${basePath}/pay`}
+            className="flex items-center gap-4 rounded-3xl border border-sand bg-white p-4 shadow-sm"
+          >
+            <span className="grid size-12 place-items-center rounded-2xl bg-sand text-ink">
+              <CreditCard className="size-6" />
+            </span>
+            <span className="flex-1 font-semibold">{t("payBill")}</span>
+          </Link>
+        ) : null}
 
-        <OrderTracker />
-        <ServicePanel />
-        <RewardsCard />
+        {has("ordering") ? <OrderTracker /> : null}
+        {has("table_service") ? <ServicePanel /> : null}
+        {has("rewards") ? <RewardsCard /> : null}
       </section>
 
       <footer className="mt-auto flex flex-col items-center gap-2 px-6 py-8 text-center text-xs text-muted">

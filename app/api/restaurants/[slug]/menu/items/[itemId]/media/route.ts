@@ -1,6 +1,7 @@
 import { handle } from "@/lib/api-handler";
+import { requireOwner } from "@/lib/auth";
 import { saveMedia, type MediaKind } from "@/lib/media";
-import { setItemMedia, StoreError } from "@/lib/store";
+import { requireFeature, setItemMedia, StoreError } from "@/lib/store";
 
 const kinds: MediaKind[] = ["photo", "glb", "usdz"];
 
@@ -15,8 +16,12 @@ function readKind(value: unknown): MediaKind {
 export async function POST(request: Request, context: RouteContext<"/api/restaurants/[slug]/menu/items/[itemId]/media">) {
   const { slug, itemId } = await context.params;
   return handle(async () => {
+    requireOwner(request, slug);
     const form = await request.formData();
     const kind = readKind(form.get("kind"));
+    if (kind !== "photo") {
+      requireFeature(slug, "menu_3d");
+    }
     const file = form.get("file");
     if (!(file instanceof File)) {
       throw new StoreError("Choose a file to upload");
@@ -28,5 +33,8 @@ export async function POST(request: Request, context: RouteContext<"/api/restaur
 /** Removes a dish photo or 3D scan: DELETE …/media?kind=photo|glb|usdz */
 export async function DELETE(request: Request, context: RouteContext<"/api/restaurants/[slug]/menu/items/[itemId]/media">) {
   const { slug, itemId } = await context.params;
-  return handle(() => setItemMedia(slug, itemId, readKind(new URL(request.url).searchParams.get("kind")), undefined));
+  return handle(() => {
+    requireOwner(request, slug);
+    return setItemMedia(slug, itemId, readKind(new URL(request.url).searchParams.get("kind")), undefined);
+  });
 }

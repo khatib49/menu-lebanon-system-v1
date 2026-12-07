@@ -13,7 +13,7 @@ import { useGuest } from "./guest-context";
  */
 export function QuickAddButton({ item, className }: { item: MenuItem; className?: string }) {
   const { t, pick } = useLocale();
-  const { cart, addToCart, changeQuantity } = useGuest();
+  const { cart, addToCart, changeQuantity, has } = useGuest();
   const linesForItem = cart.filter((line) => line.itemId === item.id);
   const count = linesForItem.reduce((sum, line) => sum + line.quantity, 0);
 
@@ -28,6 +28,10 @@ export function QuickAddButton({ item, className }: { item: MenuItem; className?
       changeQuantity(lastLine.key, -1);
     }
   };
+
+  if (!has("ordering")) {
+    return null;
+  }
 
   if (!item.available) {
     return <span className="text-xs font-medium text-terracotta">{t("unavailable")}</span>;

@@ -1,61 +1,385 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Box, Camera, Loader2, ScanLine, Trash2 } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Box, Camera, Eye, Flame, FolderPlus, Heart, Loader2, Pencil, Plus, ScanLine, Trash2 } from "lucide-react";
 import { DishPhoto } from "@/components/dish-photo";
 import { useLocale } from "@/components/locale-provider";
 import { Button, Card, cn } from "@/components/ui";
 import { api, upload } from "@/lib/api-client";
-import type { MenuItem } from "@/lib/types";
+import { formatUsd } from "@/lib/format";
+import { fill } from "@/lib/i18n";
+import { basePrice } from "@/lib/menu";
+import type { LocalizedText, MenuCategory, MenuItem } from "@/lib/types";
 import { useDashboard } from "./dashboard-shell";
+import { BilingualInput, Dialog, ErrorNote, Field, ImageField, inputClass, Switch } from "./form-kit";
+
+const tagKeys = ["vegetarian", "spicy", "gluten-free", "nuts"] as const;
+
+const blankText = (): LocalizedText => ({ ar: "", en: "" });
 
 export function MenuManager() {
   const { t, pick } = useLocale();
-  const { data } = useDashboard();
+  const { data, slug } = useDashboard();
   const { restaurant } = data;
+  const [editingCategory, setEditingCategory] = useState<MenuCategory | "new" | null>(null);
+  const [editingItem, setEditingItem] = useState<{ item?: MenuItem; categoryId: string } | null>(null);
+  const has3d = restaurant.access.features.includes("menu_3d");
+  const offers = restaurant.items.filter((item) => basePrice(item) < item.price).length;
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">{t("menu")}</h1>
-      <ScanGuide />
-      {restaurant.categories.map((category) => (
-        <section key={category.id}>
-          <h2 className="mb-2 font-bold">{pick(category.name)}</h2>
-          <Card className="divide-y divide-sand p-0">
-            {restaurant.items
-              .filter((item) => item.categoryId === category.id)
-              .map((item) => (
-                <MenuItemEditor key={item.id} item={item} />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex-1">
+          <h1 className="text-2xl font-bold">{t("menuEditor")}</h1>
+          <p className="text-sm text-muted">
+            {fill(t("menuSummary"), { categories: restaurant.categories.length, items: restaurant.items.length, offers })}
+          </p>
+        </div>
+        <a href={`/r/${slug}/t/1/menu`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-2xl border border-sand bg-white px-4 py-2.5 text-sm font-semibold">
+          <Eye className="size-4" />
+          {t("previewMenu")}
+        </a>
+        <Button variant="secondary" onClick={() => setEditingCategory("new")}>
+          <FolderPlus className="size-4" />
+          {t("addCategory")}
+        </Button>
+        <Button disabled={restaurant.categories.length === 0} onClick={() => setEditingItem({ categoryId: restaurant.categories[0]?.id ?? "" })}>
+          <Plus className="size-4" />
+          {t("addItem")}
+        </Button>
+      </div>
+
+      {has3d ? <ScanGuide /> : null}
+
+      {restaurant.categories.length === 0 ? (
+        <Card className="py-12 text-center text-muted">{t("addFirstCategory")}</Card>
+      ) : null}
+
+      {restaurant.categories.map((category, index) => {
+        const items = restaurant.items.filter((item) => item.categoryId === category.id);
+        const banner = category.banner ?? items.find((item) => item.photo)?.photo?.url;
+        return (
+          <section key={category.id} className="overflow-hidden rounded-3xl border border-sand bg-white shadow-sm">
+            <div className="relative isolate flex min-h-28 items-end gap-3 bg-cedar p-4 text-white">
+              {banner ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={banner} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
+              ) : null}
+              <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/75 to-black/10" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-xl font-bold">{pick(category.name)}</h2>
+                {category.tagline && pick(category.tagline) ? <p className="text-sm text-white/85">{pick(category.tagline)}</p> : null}
+                {!category.banner ? <p className="mt-1 text-xs text-white/70">{t("bannerHint")}</p> : null}
+              </div>
+              <div className="flex shrink-0 gap-1">
+                <IconButton label={t("moveUp")} disabled={index === 0} onClick={() => moveCategory(slug, category.id, index - 1)}>
+                  <ArrowUp className="size-4" />
+                </IconButton>
+                <IconButton label={t("moveDown")} disabled={index === restaurant.categories.length - 1} onClick={() => moveCategory(slug, category.id, index + 1)}>
+                  <ArrowDown className="size-4" />
+                </IconButton>
+                <IconButton label={t("editCategory")} onClick={() => setEditingCategory(category)}>
+                  <Pencil className="size-4" />
+                </IconButton>
+              </div>
+            </div>
+            <div className="divide-y divide-sand">
+              {items.map((item) => (
+                <MenuItemEditor key={item.id} item={item} onEdit={() => setEditingItem({ item, categoryId: item.categoryId })} has3d={has3d} />
               ))}
-          </Card>
-        </section>
-      ))}
+              <button
+                type="button"
+                onClick={() => setEditingItem({ categoryId: category.id })}
+                className="flex w-full items-center justify-center gap-1.5 px-4 py-3 text-sm font-semibold text-cedar hover:bg-cedar-soft"
+              >
+                <Plus className="size-4" />
+                {fill(t("addItemTo"), { category: pick(category.name) })}
+              </button>
+            </div>
+          </section>
+        );
+      })}
+
+      {editingCategory ? (
+        <CategoryDialog category={editingCategory === "new" ? undefined : editingCategory} onClose={() => setEditingCategory(null)} />
+      ) : null}
+      {editingItem ? (
+        <ItemDialog item={editingItem.item} categoryId={editingItem.categoryId} onClose={() => setEditingItem(null)} />
+      ) : null}
     </div>
   );
 }
 
-function MenuItemEditor({ item }: { item: MenuItem }) {
+function IconButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="grid size-9 place-items-center rounded-full bg-white/20 text-white backdrop-blur hover:bg-white/30 disabled:opacity-40"
+    >
+      {children}
+    </button>
+  );
+}
+
+function moveCategory(slug: string, categoryId: string, position: number) {
+  // The dashboard polls every few seconds, so the new order shows up without a manual refresh.
+  void api(`/api/restaurants/${slug}/menu/categories/${categoryId}`, { method: "PATCH", body: { position } });
+}
+
+function CategoryDialog({ category, onClose }: { category?: MenuCategory; onClose: () => void }) {
+  const { t } = useLocale();
+  const { slug, refresh } = useDashboard();
+  const [name, setName] = useState<LocalizedText>(category?.name ?? blankText());
+  const [tagline, setTagline] = useState<LocalizedText>(category?.tagline ?? blankText());
+  const [banner, setBanner] = useState<string | undefined>(category?.banner);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      await refresh();
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t("somethingWrong"));
+      setBusy(false);
+    }
+  };
+
+  const body = { name, tagline, banner: banner ?? null };
+  return (
+    <Dialog
+      title={category ? t("editCategory") : t("addCategory")}
+      onClose={onClose}
+      footer={
+        <>
+          {category ? (
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm(t("confirmDeleteCategory"))) {
+                  void run(() => api(`/api/restaurants/${slug}/menu/categories/${category.id}`, { method: "DELETE" }));
+                }
+              }}
+            >
+              <Trash2 className="size-4" />
+              {t("delete")}
+            </Button>
+          ) : null}
+          <span className="flex-1" />
+          <Button variant="secondary" onClick={onClose}>
+            {t("cancel")}
+          </Button>
+          <Button
+            loading={busy}
+            onClick={() =>
+              run(() =>
+                category
+                  ? api(`/api/restaurants/${slug}/menu/categories/${category.id}`, { method: "PATCH", body })
+                  : api(`/api/restaurants/${slug}/menu/categories`, { method: "POST", body }),
+              )
+            }
+          >
+            {t("save")}
+          </Button>
+        </>
+      }
+    >
+      <BilingualInput label={t("categoryName")} value={name} onChange={setName} maxLength={40} />
+      <BilingualInput label={t("bannerLine")} value={tagline} onChange={setTagline} maxLength={80} />
+      <ImageField slug={slug} label={t("bannerPhoto")} value={banner} onChange={setBanner} aspect="aspect-[5/2]" />
+      <p className="text-xs text-muted">{t("bannerHint")}</p>
+      <ErrorNote message={error} />
+    </Dialog>
+  );
+}
+
+function ItemDialog({ item, categoryId, onClose }: { item?: MenuItem; categoryId: string; onClose: () => void }) {
+  const { t, pick } = useLocale();
+  const { slug, refresh, data } = useDashboard();
+  const [draft, setDraft] = useState(() => ({
+    categoryId: item?.categoryId ?? categoryId,
+    name: item?.name ?? blankText(),
+    description: item?.description ?? blankText(),
+    ingredients: item?.ingredients ?? blankText(),
+    price: item ? String(item.price) : "",
+    onOffer: item?.offerPrice !== undefined,
+    offerPrice: item?.offerPrice !== undefined ? String(item.offerPrice) : "",
+    emoji: item?.emoji ?? "🍽️",
+    available: item?.available ?? true,
+    popular: item?.popular ?? false,
+    tags: item?.tags ?? [],
+    photo: item?.photo?.url,
+  }));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => setDraft((current) => ({ ...current, [key]: value }));
+
+  const price = Number(draft.price);
+  const offer = Number(draft.offerPrice);
+  const percent = draft.onOffer && price > 0 && offer > 0 && offer < price ? Math.round((1 - offer / price) * 100) : null;
+
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      await refresh();
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t("somethingWrong"));
+      setBusy(false);
+    }
+  };
+
+  const body = {
+    categoryId: draft.categoryId,
+    name: draft.name,
+    description: draft.description,
+    ingredients: draft.ingredients,
+    price: draft.price,
+    offerPrice: draft.onOffer ? draft.offerPrice : null,
+    emoji: draft.emoji,
+    available: draft.available,
+    popular: draft.popular,
+    tags: draft.tags,
+    photo: draft.photo ?? null,
+  };
+
+  return (
+    <Dialog
+      title={item ? pick(item.name) : t("addItem")}
+      onClose={onClose}
+      footer={
+        <>
+          {item ? (
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm(t("confirmDeleteItem"))) {
+                  void run(() => api(`/api/restaurants/${slug}/menu/items/${item.id}`, { method: "DELETE" }));
+                }
+              }}
+            >
+              <Trash2 className="size-4" />
+              {t("delete")}
+            </Button>
+          ) : null}
+          <span className="flex-1" />
+          <Button variant="secondary" onClick={onClose}>
+            {t("cancel")}
+          </Button>
+          <Button
+            loading={busy}
+            onClick={() =>
+              run(() =>
+                item
+                  ? api(`/api/restaurants/${slug}/menu/items/${item.id}`, { method: "PATCH", body })
+                  : api(`/api/restaurants/${slug}/menu/items`, { method: "POST", body }),
+              )
+            }
+          >
+            {t("save")}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+        <div className="space-y-4">
+          <BilingualInput label={t("itemName")} value={draft.name} onChange={(value) => set("name", value)} maxLength={60} />
+          <BilingualInput label={t("description")} value={draft.description} onChange={(value) => set("description", value)} multiline maxLength={200} />
+        </div>
+        <ImageField slug={slug} label={t("photo")} value={draft.photo} onChange={(value) => set("photo", value)} aspect="aspect-square" />
+      </div>
+      <BilingualInput label={t("ingredientsLabel")} value={draft.ingredients} onChange={(value) => set("ingredients", value)} multiline maxLength={300} />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field label={t("category")}>
+          <select value={draft.categoryId} onChange={(event) => set("categoryId", event.target.value)} className={inputClass}>
+            {data.restaurant.categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {pick(category.name)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={`${t("price")} (USD)`}>
+          <input inputMode="decimal" dir="ltr" value={draft.price} onChange={(event) => set("price", event.target.value.replace(/[^\d.]/g, ""))} className={inputClass} />
+        </Field>
+        <Field label={t("emojiLabel")} hint={t("emojiHint")}>
+          <input value={draft.emoji} maxLength={4} onChange={(event) => set("emoji", event.target.value)} className={inputClass} />
+        </Field>
+      </div>
+
+      <div className="space-y-3 rounded-2xl border border-gold/40 bg-gold/10 p-4">
+        <Switch checked={draft.onOffer} onChange={(value) => set("onOffer", value)} label={t("hotOffer")} />
+        {draft.onOffer ? (
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label={`${t("offerPrice")} (USD)`} className="w-40">
+              <input inputMode="decimal" dir="ltr" value={draft.offerPrice} onChange={(event) => set("offerPrice", event.target.value.replace(/[^\d.]/g, ""))} className={inputClass} />
+            </Field>
+            {percent !== null ? (
+              <span className="mb-2 rounded-full bg-gold px-3 py-1 text-sm font-bold text-ink" dir="ltr">
+                −{percent}%
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        <p className="text-xs text-muted">{t("hotOfferHint")}</p>
+      </div>
+
+      <div className="flex flex-wrap gap-x-6 gap-y-3">
+        <Switch checked={draft.available} onChange={(value) => set("available", value)} label={t("available")} />
+        <Switch checked={draft.popular} onChange={(value) => set("popular", value)} label={t("mostLoved")} />
+      </div>
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="sr-only">Tags</legend>
+        {tagKeys.map((tag) => {
+          const on = draft.tags.includes(tag);
+          return (
+            <button
+              key={tag}
+              type="button"
+              aria-pressed={on}
+              onClick={() => set("tags", on ? draft.tags.filter((candidate) => candidate !== tag) : [...draft.tags, tag])}
+              className={cn("rounded-full border px-3 py-1 text-xs font-medium", on ? "border-cedar bg-cedar-soft text-cedar" : "border-sand bg-white")}
+            >
+              {t(tag)}
+            </button>
+          );
+        })}
+      </fieldset>
+      <ErrorNote message={error} />
+    </Dialog>
+  );
+}
+
+function MenuItemEditor({ item, onEdit, has3d }: { item: MenuItem; onEdit: () => void; has3d: boolean }) {
   const { t, pick } = useLocale();
   const { slug, refresh } = useDashboard();
-  const [price, setPrice] = useState(item.price.toFixed(2));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const onOffer = basePrice(item) < item.price;
 
-  const save = async (changes: { available?: boolean; price?: number }) => {
+  const toggleAvailable = async () => {
     setSaving(true);
     setMessage(null);
     try {
-      await api(`/api/restaurants/${slug}/menu/items/${item.id}`, { method: "PATCH", body: changes });
+      await api(`/api/restaurants/${slug}/menu/items/${item.id}`, { method: "PATCH", body: { available: !item.available } });
       await refresh();
-      setMessage(t("saved"));
     } catch (caught) {
       setMessage(caught instanceof Error ? caught.message : t("somethingWrong"));
     } finally {
       setSaving(false);
     }
   };
-
-  const priceChanged = Number(price) !== item.price;
 
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -69,50 +393,35 @@ function MenuItemEditor({ item }: { item: MenuItem }) {
           </span>
         )}
       </MediaUpload>
-      <div className="min-w-40 flex-1">
-        <p className="font-medium">{pick(item.name)}</p>
-        <p className="text-xs text-muted">{pick(item.description)}</p>
-      </div>
-      <div className="flex items-center gap-2 rounded-xl border border-sand px-3 py-1.5" dir="ltr">
-        <span className="text-muted">$</span>
-        <input
-          aria-label={t("price")}
-          inputMode="decimal"
-          value={price}
-          onChange={(event) => setPrice(event.target.value.replace(/[^\d.]/g, ""))}
-          className="w-16 bg-transparent text-sm font-semibold outline-none"
-        />
-      </div>
-      {priceChanged ? (
-        <Button className="px-3 py-1.5 text-xs" loading={saving} onClick={() => save({ price: Number(price) })}>
-          {t("save")}
-        </Button>
-      ) : null}
-      <label className="flex cursor-pointer items-center gap-2 text-sm">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={item.available}
-          disabled={saving}
-          onClick={() => save({ available: !item.available })}
-          className={cn(
-            "relative h-6 w-11 rounded-full transition",
-            item.available ? "bg-cedar" : "bg-sand",
-          )}
-        >
-          <span
-            className={cn(
-              "absolute top-0.5 size-5 rounded-full bg-white shadow transition-all",
-              item.available ? "start-[22px]" : "start-0.5",
-            )}
-          />
-        </button>
-        <span className={item.available ? "text-cedar" : "text-muted"}>
-          {item.available ? t("available") : t("unavailable")}
+      <button type="button" onClick={onEdit} className="min-w-40 flex-1 text-start">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{pick(item.name)}</span>
+          {onOffer ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-gold/20 px-2 py-0.5 text-[11px] font-bold text-ink">
+              <Flame className="size-3" />
+              {t("hotOffer")}
+            </span>
+          ) : null}
+          {item.popular ? <Heart className="size-3.5 fill-terracotta text-terracotta" aria-label={t("mostLoved")} /> : null}
         </span>
-      </label>
-      <ModelControls item={item} onChange={refresh} onError={setMessage} />
-      {message ? <span className="w-full text-xs text-muted">{message}</span> : null}
+        <span className="line-clamp-1 text-xs text-muted">{pick(item.description)}</span>
+      </button>
+      <span className="text-sm font-semibold tabular-nums" dir="ltr">
+        {onOffer ? (
+          <>
+            <span className="text-terracotta">{formatUsd(basePrice(item))}</span> <s className="text-xs text-muted">{formatUsd(item.price)}</s>
+          </>
+        ) : (
+          formatUsd(item.price)
+        )}
+      </span>
+      <Switch checked={item.available} onChange={() => void toggleAvailable()} disabled={saving} label={item.available ? t("available") : t("unavailable")} />
+      <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={onEdit}>
+        <Pencil className="size-3.5" />
+        {t("edit")}
+      </Button>
+      {has3d ? <ModelControls item={item} onChange={refresh} onError={setMessage} /> : null}
+      {message ? <span className="w-full text-xs text-terracotta">{message}</span> : null}
     </div>
   );
 }

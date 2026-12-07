@@ -122,7 +122,7 @@ function BillStep({
   onContinue: (amount: number) => void;
 }) {
   const { t, pick } = useLocale();
-  const { restaurant } = useGuest();
+  const { restaurant, has } = useGuest();
   const { remaining, total, paid } = bill.summary;
   const [people, setPeople] = useState(Math.max(bill.guests, 2));
   const [shares, setShares] = useState(1);
@@ -196,12 +196,14 @@ function BillStep({
         </div>
       </Card>
 
-      <details className="rounded-3xl border border-sand bg-white px-5 py-3">
-        <summary className="cursor-pointer text-sm font-semibold">{t("haveACode")}</summary>
-        <div className="pt-3">
-          <CodeInput />
-        </div>
-      </details>
+      {has("rewards") ? (
+        <details className="rounded-3xl border border-sand bg-white px-5 py-3">
+          <summary className="cursor-pointer text-sm font-semibold">{t("haveACode")}</summary>
+          <div className="pt-3">
+            <CodeInput />
+          </div>
+        </details>
+      ) : null}
 
       <section>
         <h2 className="mb-3 font-bold">{t("howToPay")}</h2>
