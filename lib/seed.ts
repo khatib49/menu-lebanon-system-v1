@@ -1,6 +1,6 @@
 import { dishMedia } from "./dish-media";
-import { addDaysIso, addPeriod, defaultBrand } from "./platform";
-import type { BusinessType, EntityAccount, LocalizedText, MenuItem, ModifierGroup, Restaurant } from "./types";
+import { addDaysIso, addPeriod, defaultBrand, defaultOptions } from "./platform";
+import type { Allergen, BusinessType, EntityAccount, LocalizedText, MenuItem, ModifierGroup, Restaurant } from "./types";
 
 /** The sample restaurant with full demo data (history, customers, open tables). */
 export const DEMO_SLUG = "beit-beirut";
@@ -311,11 +311,93 @@ export function createDemoRestaurant(): Restaurant {
         available: true,
       },
     ],
+    options: {
+      ...defaultOptions("restaurant"),
+      pickup: true,
+      reservations: true,
+      coalService: true,
+      whatsapp: "+96170000001",
+      googleReviewUrl: "https://g.page/r/beit-beirut-demo/review",
+      stampCard: { enabled: true, stampsNeeded: 6, categoryIds: ["desserts"] },
+    },
   };
   // Real photos (and 3D plates made from them) for the sample dishes; see lib/dish-media.ts.
-  restaurant.items = restaurant.items.map((item) => ({ ...item, ...dishMedia[item.id] }));
+  restaurant.items = restaurant.items.map((item) => ({ ...item, ...dishMedia[item.id], ...demoDetails[item.id] }));
+  restaurant.items.push(
+    {
+      id: "mezze-for-two",
+      categoryId: "cold-mezze",
+      name: { ar: "مازة لشخصين", en: "Mezze for two" },
+      description: { ar: "حمّص، تبولة، كبة وبطاطا حرّة", en: "Hummus, tabbouleh, kibbeh and batata harra" },
+      ingredients: { ar: "", en: "" },
+      price: 19,
+      emoji: "🥙",
+      photo: dishMedia.hummus?.photo,
+      available: true,
+      comboItemIds: ["hummus", "tabbouleh", "kibbeh", "batata-harra"],
+      allergens: ["sesame", "gluten"],
+      prepMinutes: 12,
+    },
+    {
+      id: "arguileh",
+      categoryId: "drinks",
+      name: { ar: "أركيلة", en: "Arguileh" },
+      description: { ar: "تفاحتين أو عنب ونعنع", en: "Double apple or grape and mint" },
+      ingredients: { ar: "", en: "" },
+      price: 10,
+      emoji: "💨",
+      available: true,
+      prepMinutes: 8,
+    },
+  );
   return restaurant;
 }
+
+/** Allergens, kitchen times and the chef's stories of the sample dishes. */
+const demoDetails: Record<string, Partial<MenuItem>> = {
+  hummus: {
+    allergens: ["sesame"],
+    prepMinutes: 5,
+    story: {
+      ar: "وصفة تيتا سلمى: الحمّص منقوع ليلة كاملة ومطحون سخن مع طحينة من بعقلين.",
+      en: "Teta Salma's recipe: chickpeas soaked overnight, blended warm with tahini from Baakline.",
+    },
+  },
+  tabbouleh: { allergens: ["gluten"], prepMinutes: 6 },
+  fattoush: { allergens: ["gluten"], prepMinutes: 6 },
+  moutabal: { allergens: ["sesame"], prepMinutes: 5 },
+  kibbeh: { allergens: ["gluten", "nuts"], prepMinutes: 10 },
+  "batata-harra": { prepMinutes: 9 },
+  sambousek: { allergens: ["gluten", "dairy"], prepMinutes: 10 },
+  zaatar: { allergens: ["gluten", "sesame"], prepMinutes: 8 },
+  "cheese-manousheh": { allergens: ["gluten", "dairy"], prepMinutes: 8 },
+  "lahm-baajine": { allergens: ["gluten"], prepMinutes: 9 },
+  "mixed-grill": {
+    allergens: [],
+    prepMinutes: 20,
+    story: {
+      ar: "مشاوي على فحم السنديان، متبّلة من الصبح باللبن والثوم والبهارات السبعة.",
+      en: "Grilled over oak charcoal, marinated since morning in yoghurt, garlic and seven spices.",
+    },
+  },
+  "shish-taouk": { allergens: ["dairy"], prepMinutes: 16 },
+  kafta: { prepMinutes: 15 },
+  "shawarma-chicken": { allergens: ["gluten", "sesame"], prepMinutes: 7 },
+  falafel: { allergens: ["gluten", "sesame"], prepMinutes: 7 },
+  knefeh: {
+    allergens: ["gluten", "dairy", "nuts"],
+    prepMinutes: 8,
+    story: {
+      ar: "جبنة عكاوي محلاية بالكعك والقطر، متل ما بتنعمل بطرابلس من مية سنة.",
+      en: "Sweetened akkawi cheese under semolina crumbs and syrup, the way Tripoli has made it for a century.",
+    },
+  },
+  mouhalabieh: { allergens: ["dairy", "nuts"], prepMinutes: 3 },
+  lemonade: { prepMinutes: 3 },
+  jallab: { allergens: ["nuts"], prepMinutes: 3 },
+  ayran: { allergens: ["dairy"], prepMinutes: 2 },
+  coffee: { prepMinutes: 4 },
+} satisfies Record<string, Partial<MenuItem> & { allergens?: Allergen[] }>;
 
 type SampleItem = [id: string, categoryIndex: number, name: LocalizedText, description: LocalizedText, price: number, emoji: string, offerPrice?: number];
 
@@ -366,6 +448,7 @@ export function buildEntity(input: {
     },
     categories,
     items,
+    options: defaultOptions(input.type),
   };
 }
 
@@ -374,7 +457,7 @@ export function createSampleEntities(now: Date): Array<{ entity: Restaurant; acc
   const trialStart = new Date(addDaysIso(now, -5));
   const pharmacyStart = new Date(addDaysIso(now, -40));
   const bakeryStart = new Date(addDaysIso(now, -20));
-  return [
+  const samples: Array<{ entity: Restaurant; account: Omit<EntityAccount, "referralCode"> }> = [
     {
       entity: buildEntity({
         slug: "najmeh-coffee",
@@ -472,4 +555,23 @@ export function createSampleEntities(now: Date): Array<{ entity: Restaurant; acc
       },
     },
   ];
+
+  const barcodes: Record<string, string> = {
+    sunscreen: "3337875597388",
+    moisturizer: "3337875545778",
+    "vitamin-d": "5000158100657",
+    "omega-3": "5021265244709",
+    diapers: "8001090950413",
+  };
+  const codes = ["NAJMEH", "HAMRA1", "SAHA01"];
+  return samples.map(({ entity, account }, index) => {
+    entity.items = entity.items.map((item) => (barcodes[item.id] ? { ...item, barcode: barcodes[item.id] } : item));
+    if (entity.type === "pharmacy") {
+      entity.options = { ...entity.options, whatsapp: "+9611340000" };
+    }
+    if (entity.type === "cafe") {
+      entity.options = { ...entity.options, stampCard: { enabled: true, stampsNeeded: 6, categoryIds: [entity.categories[0].id] } };
+    }
+    return { entity, account: { ...account, referralCode: codes[index] } };
+  });
 }

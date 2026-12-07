@@ -17,6 +17,9 @@ const messageLabels: Record<MessageKind, TranslationKey> = {
   birthday: "msgBirthday",
   birthday_extension: "msgBirthdayExtension",
   friend_thanks: "msgFriendThanks",
+  stamp: "msgStamp",
+  back_in_stock: "msgBackInStock",
+  gift: "msgGift",
 };
 
 const statusTone: Record<Voucher["status"], string> = {

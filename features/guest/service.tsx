@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BellRing, Cake, Check, Receipt } from "lucide-react";
+import { BellRing, Cake, Check, Flame, Receipt } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Button, Card, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
@@ -80,17 +80,19 @@ export function ServicePanel() {
   const { requests, people, refresh } = useTableService();
   const { send, busy } = useSendRequest(refresh);
   const [cakeOpen, setCakeOpen] = useState(false);
+  const { restaurant } = useGuest();
   const openOf = (type: ServiceRequestType) => requests.find((request) => request.type === type && request.status === "open");
 
   const actions: Array<{ type: ServiceRequestType; label: string; icon: typeof BellRing; pending: string }> = [
     { type: "waiter", label: t("callWaiter"), icon: BellRing, pending: t("waiterComing") },
     { type: "bill", label: t("askBill"), icon: Receipt, pending: t("billComing") },
+    ...(restaurant.options.coalService ? [{ type: "coal" as const, label: t("callCoal"), icon: Flame, pending: t("coalComing") }] : []),
   ];
 
   return (
     <Card className="space-y-3">
       <h2 className="font-bold">{t("service")}</h2>
-      <div className="grid grid-cols-3 gap-2">
+      <div className={cn("grid gap-2", actions.length > 2 ? "grid-cols-2" : "grid-cols-3")}>
         {actions.map(({ type, label, icon: Icon, pending }) => {
           const open = openOf(type);
           return (

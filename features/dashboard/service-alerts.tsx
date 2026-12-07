@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BellRing, Cake, Check, Receipt } from "lucide-react";
+import { BellRing, Cake, Check, Flame, Receipt } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api-client";
@@ -9,7 +9,7 @@ import type { ServiceRequest } from "@/lib/types";
 import { useDashboard } from "./dashboard-shell";
 import { minutesSince } from "./orders-board";
 
-const icons = { waiter: BellRing, bill: Receipt, cake: Cake };
+const icons = { waiter: BellRing, bill: Receipt, cake: Cake, coal: Flame };
 
 /** Waiter, bill and birthday-cake calls from tables, shown on top of every dashboard page until handled. */
 export function ServiceAlerts() {
@@ -53,7 +53,7 @@ function ServiceAlert({ request }: { request: ServiceRequest }) {
         <p className="font-semibold">
           {t("table")} {request.table}{" "}
           <span className="font-normal">
-            {request.type === "waiter" ? t("waiterCall") : request.type === "bill" ? t("billCall") : t("cakeCall")}
+            {request.type === "waiter" ? t("waiterCall") : request.type === "bill" ? t("billCall") : request.type === "coal" ? t("coalCall") : t("cakeCall")}
           </span>{" "}
           {request.type === "cake" ? <strong>{request.personName} 🎂</strong> : null}
         </p>

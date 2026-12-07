@@ -77,9 +77,63 @@ The menu opens on a home page in the business's colours: the cover and logo, sea
 price struck through, % off), a mosaic of **category banners**, and **Most loved**. A banner opens that category's
 page, with its items and the other categories one tap away (`/r/<slug>/t/<table>/menu/<category>`).
 
+## Growth and Lebanon extras
+
+**Guests at the table**
+- Allergy filter (nuts, gluten, dairy, egg, sesame, fish): pick what to avoid and matching dishes are hidden.
+- **Surprise me**: give the number of people and a budget and get a whole order. Claude picks it when the
+  menu assistant is on; otherwise simple rules do.
+- "Because you liked…" suggestions, the dish's story, video and prep time, combos ("Mezze for two"), and a
+  live wait-time estimate.
+- **Group ordering**: everyone at a table adds to one shared table order from their own phone, then anyone
+  sends it. The bill tags each line with who ordered it, and "Select what I ordered" pays your own lines.
+- **Barcode search** (shops, pharmacies): scan a product with the phone camera. This uses the browser's
+  BarcodeDetector, so it works on Android Chrome and not every browser.
+- **Back in stock**: a sold-out item takes a name and phone; the message goes out when the owner marks it available.
+- **Offline**: once a guest has opened the menu, it opens again with no connection (a service worker caches it),
+  and an order placed offline is sent when the connection returns.
+- **Arguileh**: guests can call for fresh coal.
+
+**Paying**
+- Whish Money, OMT Pay and **cash**, alongside card, Apple Pay and Google Pay.
+- The cash calculator takes dollars and/or pounds and gives change in USD or LBP (rounded down to LBP 1,000).
+- A tip goes to the waiter assigned to that table. Guests can rate the waiter.
+- 4–5 star reviews are invited to post on Google; 1–3 stars stay private for the owner.
+- A **stamp card**: one stamp per paid visit, and a full card gives a free treat.
+
+**Pages that are not tied to a table**
+- `/r/<slug>/book`: table bookings, and events with a capacity (live music, match nights, iftar). Guests get a
+  booking code to check or cancel.
+- `/r/<slug>/pickup`: order ahead, pay at the counter, and follow the order until it is ready.
+- `/r/<slug>/gift`: buy a gift card (for example from abroad for family in Lebanon) and send the code on WhatsApp.
+  It is redeemed under "Have a code?" when paying.
+- `/r/<slug>/prescription` (pharmacies): send a photo of a prescription.
+- `/wallet`: everything saved on this phone, with live gift card balances.
+- `/discover`: deals, happy hours and events across every business.
+- `/signup`: a business opens its own account with a 14-day Pro trial. A referral code (`?ref=`) gives the
+  business that referred it a free month when the new business first pays.
+
+**Owner dashboard**
+- **Inbox**: pick-up orders, prescriptions and back-in-stock requests.
+- **Bookings**: confirm, decline or seat bookings (with a WhatsApp link), and manage events.
+- **Growth**:
+  - scheduled promotions (happy hour / end-of-day sale, by day and hour in Beirut time), with **Smart suggest**
+    for the slowest hours from the order history
+  - service switches, WhatsApp number and Google review link, and stamp card rules
+  - stamp, review and gift card figures, photo A/B test results, and the referral link
+- **Staff**: waiters, their tables, and their tips and ratings.
+- Menu editor: allergens, story, video, prep time, barcode, combo items, and a test photo B.
+- Brand page: ready-made themes.
+- Overview: a quick edit of today's dollar rate.
+
+Plans:
+- Starter adds pick-up.
+- Pro adds pick-up, bookings and promotions.
+- Premium adds everything, including gift cards.
+
 ## Tests
 
-The API tests (`tests/api.test.mjs`) drive a running server through ordering, the kitchen, every way to pay,
+The API tests (`tests/api.test.mjs`, and `tests/ideas.test.mjs` for the extras above) drive a running server through ordering, the kitchen, every way to pay,
 reward codes, table service, uploads, the AI endpoints and every page. Data is kept in memory, so test a fresh server:
 
 ```bash
@@ -141,6 +195,10 @@ Next.js (App Router) + React + TypeScript + Tailwind CSS. The API routes live in
 
 - Data is kept **in memory** (`lib/store.ts`) and resets when the server restarts. Replace the store with a real
   database or backend before going to production.
-- Payments are **simulated**: no card is charged. A payment provider still has to be connected.
+- Payments are **simulated**: no card, Whish or OMT payment is charged, and gift cards are "paid" the same way.
+  A payment provider still has to be connected. Cash is recorded as the guest declares it.
+- WhatsApp messages are **wa.me links** that open WhatsApp with the text ready: the owner (or guest) still taps
+  send. Nothing is sent automatically; that needs the WhatsApp Business API.
+- The Google review invite opens the review link the owner pasted; Tawla cannot see whether a review was posted.
 - One sign-in per business (the owner); staff accounts with roles are not built yet.
 - Subscription payments are recorded by the super admin; online billing is not connected.

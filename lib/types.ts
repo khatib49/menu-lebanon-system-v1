@@ -46,7 +46,25 @@ export type MenuItem = {
   offerPrice?: number;
   tags?: Array<"vegetarian" | "spicy" | "gluten-free" | "nuts">;
   modifierGroups?: ModifierGroup[];
+  /** What the dish contains, for the guests' allergy filter. */
+  allergens?: Allergen[];
+  /** The chef's note: where the recipe comes from, how it is made. */
+  story?: LocalizedText;
+  /** Short video of the dish (https link, e.g. a hosted MP4). */
+  videoUrl?: string;
+  /** Minutes the kitchen needs, for the guest's wait time. */
+  prepMinutes?: number;
+  /** A combo or set menu: the dishes it includes. */
+  comboItemIds?: string[];
+  /** Product barcode (EAN / UPC), for shops and pharmacies. */
+  barcode?: string;
+  /** Second photo for an A/B test: half the guests see it instead of `photo`. */
+  photoB?: DishPhoto;
+  /** Set by a running promotion (happy hour, end-of-day sale): its name, shown on the price. */
+  promoLabel?: LocalizedText;
 };
+
+export type Allergen = "nuts" | "gluten" | "dairy" | "egg" | "sesame" | "fish";
 
 export type MenuCategory = {
   id: string;
@@ -69,7 +87,11 @@ export type FeatureKey =
   | "menu_3d"
   | "ai_menu_assistant"
   | "ai_business_assistant"
-  | "custom_branding";
+  | "custom_branding"
+  | "reservations"
+  | "pickup"
+  | "promotions"
+  | "gift_cards";
 
 export type Plan = {
   id: string;
@@ -156,6 +178,34 @@ export type Restaurant = {
   rewards: RewardSettings;
   categories: MenuCategory[];
   items: MenuItem[];
+  /** Extra services the owner switches on (see `VenueOptions`). */
+  options: VenueOptions;
+};
+
+/** Owner switches for the extra guest services. */
+export type VenueOptions = {
+  /** Guests can order ahead and pick up at the counter. */
+  pickup: boolean;
+  /** Guests can book a table or a spot at an event. */
+  reservations: boolean;
+  /** Arguileh: guests can call for fresh coal. */
+  coalService: boolean;
+  /** Pharmacies: guests can send a prescription photo. */
+  prescriptions: boolean;
+  /** WhatsApp number guests can reach (international format). */
+  whatsapp?: string;
+  /** Google review page: happy guests are invited to post there. */
+  googleReviewUrl?: string;
+  stampCard: StampCardSettings;
+};
+
+/** "Buy 5, the 6th is free": one stamp per paid visit. */
+export type StampCardSettings = {
+  enabled: boolean;
+  /** Stamps needed for the reward. */
+  stampsNeeded: number;
+  /** The reward is a free dish from these categories. */
+  categoryIds: string[];
 };
 
 /** Any business on the platform (restaurant, coffee shop, pharmacy…). */
@@ -165,10 +215,23 @@ export type Entity = Restaurant;
 export type PublicEntity = Restaurant & { access: EntityAccess };
 
 /** What the platform keeps about a business, besides its menu: owner and subscription. Super admin only. */
-export type EntityAccount = { owner: EntityOwner; subscription: Subscription };
+export type EntityAccount = {
+  owner: EntityOwner;
+  subscription: Subscription;
+  /** Code other businesses sign up with; the referrer gets a free month when they first pay. */
+  referralCode: string;
+  /** Slug of the business that referred this one. */
+  referredBy?: string;
+  referralRewarded?: boolean;
+  /** Signed up on their own from the public sign-up page. */
+  selfSignup?: boolean;
+};
 
 export type BillLine = {
   id: string;
+  /** Who ordered it, when the table ordered together from several phones. */
+  guestId?: string;
+  guestName?: string;
   orderId: string;
   itemId: string;
   name: LocalizedText;
@@ -181,6 +244,16 @@ export type BillLine = {
 };
 
 export type OrderStatus = "new" | "preparing" | "ready" | "served" | "cancelled";
+
+/** An order to collect at the counter instead of a table order. */
+export type PickupInfo = {
+  name: string;
+  phone: string;
+  /** Short code the guest shows at the counter. */
+  code: string;
+  /** Pick-up time asked for (ISO); none = as soon as possible. */
+  at?: string;
+};
 
 export type OrderLine = {
   itemId: string;
@@ -200,11 +273,18 @@ export type Order = {
   total: number;
   createdAt: string;
   updatedAt: string;
+  /** Minutes the kitchen expects to need, worked out when the order is placed. */
+  etaMinutes?: number;
+  /** Table 0 orders are pick-up orders. */
+  pickup?: PickupInfo;
 };
 
 export type SplitMode = "full" | "equal" | "items" | "custom";
 
-export type PaymentMethod = "card" | "apple_pay" | "google_pay" | "wallet";
+export type PaymentMethod = "card" | "apple_pay" | "google_pay" | "wallet" | "whish" | "omt" | "cash";
+
+/** Cash given at the table, in dollars and/or Lebanese pounds, and the change to give back. */
+export type CashDetails = { usd: number; lbp: number; changeUsd: number; changeLbp: number };
 
 export type Payment = {
   id: string;
@@ -216,6 +296,9 @@ export type Payment = {
   splitMode: SplitMode;
   lines?: Array<{ lineId: string; quantity: number }>;
   createdAt: string;
+  /** The waiter serving the table: the tip goes to them. */
+  staffId?: string;
+  cash?: CashDetails;
 };
 
 /** A reward code applied to a bill. `amount` is worked out when the bill is summarised. */
@@ -223,7 +306,7 @@ export type BillDiscount = {
   id: string;
   voucherId: string;
   code: string;
-  kind: VoucherKind;
+  kind: VoucherKind | "gift";
   label: LocalizedText;
   /** Fixed amount (free dish), or a percentage of the dishes on the bill. */
   amount?: number;
@@ -249,6 +332,9 @@ export type Review = {
   rating: number;
   comment?: string;
   createdAt: string;
+  staffId?: string;
+  /** The guest's rating of their waiter. */
+  staffRating?: number;
 };
 
 export type BillSummary = {
@@ -295,6 +381,10 @@ export type DashboardData = {
     outstanding: number;
     /** Rewards reminders waiting to be sent from the Customers page. */
     pendingMessages: number;
+    /** New pick-up orders and prescriptions. */
+    inbox: number;
+    /** Bookings waiting for the owner's answer. */
+    pendingBookings: number;
   };
 };
 
@@ -330,7 +420,7 @@ export type Customer = {
   createdAt: string;
 };
 
-export type VoucherKind = "welcome" | "birthday" | "friend" | "friend_thanks";
+export type VoucherKind = "welcome" | "birthday" | "friend" | "friend_thanks" | "stamp";
 
 export type VoucherStatus = "active" | "redeemed" | "expired";
 
@@ -355,12 +445,14 @@ export type PublicVoucher = Pick<Voucher, "code" | "kind" | "validFrom" | "expir
   percent?: number;
 };
 
-export type MessageKind = "welcome" | "extension" | "birthday" | "birthday_extension" | "friend_thanks";
+export type MessageKind = "welcome" | "extension" | "birthday" | "birthday_extension" | "friend_thanks" | "stamp" | "back_in_stock" | "gift";
 
 /** A WhatsApp / SMS message waiting to be sent to a customer. */
 export type OutboxMessage = {
   id: string;
-  customerId: string;
+  /** Rewards member; other messages (back in stock, gift cards) carry `to` instead. */
+  customerId?: string;
+  to?: { name: string; phone: string };
   voucherId?: string;
   kind: MessageKind;
   body: string;
@@ -385,7 +477,7 @@ export type CustomersData = {
   };
 };
 
-export type ServiceRequestType = "waiter" | "bill" | "cake";
+export type ServiceRequestType = "waiter" | "bill" | "cake" | "coal";
 
 export type ServiceRequest = {
   id: string;
@@ -403,3 +495,153 @@ export type ServiceRequest = {
 
 /** Someone who joined the rewards programme from this table during the current visit. */
 export type TablePerson = { customerId: string; name: string; birthdaySoon: boolean };
+
+export type Staff = {
+  id: string;
+  name: string;
+  /** Tables this person serves. */
+  tables: number[];
+  active: boolean;
+};
+
+export type StaffView = Staff & { tipsToday: number; tipsTotal: number; ratings: number; averageRating: number | null };
+
+export type PromotionTarget = { kind: "all" } | { kind: "categories"; ids: string[] } | { kind: "items"; ids: string[] };
+
+/** A scheduled discount: happy hour on slow afternoons, an end-of-day sale… */
+export type Promotion = {
+  id: string;
+  name: LocalizedText;
+  percent: number;
+  target: PromotionTarget;
+  /** Days of the week it runs (0 = Sunday). */
+  days: number[];
+  /** Hours it runs, e.g. 15 to 18 (end not included). */
+  startHour: number;
+  endHour: number;
+  active: boolean;
+  /** End-of-day sale: pick-up only, shown on the Discover page. */
+  kind: "happy_hour" | "end_of_day";
+  createdAt: string;
+};
+
+export type PromotionSuggestion = {
+  name: LocalizedText;
+  percent: number;
+  days: number[];
+  startHour: number;
+  endHour: number;
+  reason: LocalizedText;
+  source: "ai" | "data";
+};
+
+export type VenueEvent = {
+  id: string;
+  title: LocalizedText;
+  description: LocalizedText;
+  startsAt: string;
+  /** Places that can be booked; 0 = no limit. */
+  capacity: number;
+  /** Per person, US dollars; 0 = free entry. */
+  price: number;
+  photo?: string;
+  createdAt: string;
+};
+
+export type ReservationStatus = "pending" | "confirmed" | "declined" | "cancelled" | "seated";
+
+export type Reservation = {
+  id: string;
+  name: string;
+  phone: string;
+  people: number;
+  at: string;
+  note?: string;
+  eventId?: string;
+  status: ReservationStatus;
+  /** Short code the guest keeps to check or cancel. */
+  code: string;
+  createdAt: string;
+};
+
+export type PrescriptionRequest = {
+  id: string;
+  name: string;
+  phone: string;
+  note?: string;
+  photo: string;
+  status: "new" | "ready" | "done";
+  createdAt: string;
+};
+
+export type StockAlert = {
+  id: string;
+  itemId: string;
+  name: string;
+  phone: string;
+  locale: Locale;
+  createdAt: string;
+  notifiedAt?: string;
+};
+
+export type GiftCard = {
+  id: string;
+  code: string;
+  amount: number;
+  balance: number;
+  fromName: string;
+  toName: string;
+  toPhone?: string;
+  message?: string;
+  method: PaymentMethod;
+  createdAt: string;
+};
+
+/** What anyone holding a gift code may see. */
+export type PublicGiftCard = Pick<GiftCard, "code" | "amount" | "balance" | "fromName" | "toName" | "message" | "createdAt">;
+
+export type AbVariant = "a" | "b";
+
+export type AbStats = Record<AbVariant, { views: number; orders: number }>;
+
+/** One line someone at the table put in the shared table cart. */
+export type TableCartLine = {
+  id: string;
+  guestId: string;
+  guestName: string;
+  itemId: string;
+  quantity: number;
+  optionIds: string[];
+  note?: string;
+  addedAt: string;
+};
+
+export type StampStatus = { stamps: number; stampsNeeded: number; rewardCode?: string };
+
+/** A business on the Discover page. */
+export type DiscoverEntry = {
+  slug: string;
+  type: BusinessType;
+  name: LocalizedText;
+  tagline: LocalizedText;
+  address: LocalizedText;
+  logo?: string;
+  cover?: string;
+  primary: string;
+  offers: Array<{ itemId: string; name: LocalizedText; price: number; offerPrice: number; photo?: string; promoLabel?: LocalizedText }>;
+  events: Array<Pick<VenueEvent, "id" | "title" | "startsAt" | "price">>;
+  pickup: boolean;
+  reservations: boolean;
+  giftCards: boolean;
+};
+
+export type GrowthData = {
+  promotions: Promotion[];
+  activePromotionIds: string[];
+  giftCards: GiftCard[];
+  abTests: Array<{ itemId: string; name: LocalizedText; photo?: string; photoB?: string; stats: AbStats }>;
+  stamps: { members: number; stampsGiven: number; rewardsEarned: number };
+  referral: { code: string; referred: Array<{ name: LocalizedText; status: string; rewarded: boolean }> };
+  /** 4-5 stars are invited to Google when a review link is set; 1-3 stars stay private. */
+  reviews: { total: number; happy: number; unhappy: number; googleInvites: number };
+};

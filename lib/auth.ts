@@ -125,6 +125,20 @@ function clientKey(request: Request): string {
   return request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
 }
 
+const globalForSignups = globalThis as unknown as { __tawlaSignups?: Map<string, number[]> };
+
+/** At most 10 self sign-ups per address per hour. */
+export function limitSignups(request: Request): void {
+  const signups = (globalForSignups.__tawlaSignups ??= new Map<string, number[]>());
+  const key = clientKey(request);
+  const now = Date.now();
+  const recent = (signups.get(key) ?? []).filter((time) => time > now - 60 * 60 * 1000);
+  if (recent.length >= 10) {
+    throw new StoreError("Too many sign-ups. Try again later.", 429);
+  }
+  signups.set(key, [...recent, now]);
+}
+
 export function loginOwner(request: Request, emailInput: unknown, passwordInput: unknown): { slug: string; cookie: string } {
   const email = String(emailInput ?? "").trim().toLowerCase();
   const password = String(passwordInput ?? "");

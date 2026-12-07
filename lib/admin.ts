@@ -1,5 +1,5 @@
 import { generatePassword, hashPassword } from "./password";
-import { accessFor, addDaysIso, addPeriod, businessTypeKeys, businessTypes, featureKeys, slugify } from "./platform";
+import { accessFor, addDaysIso, addPeriod, businessTypeKeys, businessTypes, featureKeys, newReferralCode, slugify } from "./platform";
 import { buildEntity } from "./seed";
 import { createVenue, getPlatform, getStore, newId, roundMoney, StoreError, type Store } from "./store";
 import type {
@@ -30,6 +30,10 @@ export type EntitySummary = {
   itemCount: number;
   ordersLast30Days: number;
   salesLast30Days: number;
+  referralCode: string;
+  /** Name of the business that referred this one. */
+  referredBy?: LocalizedText;
+  selfSignup: boolean;
 };
 
 export type AdminOverview = {
@@ -68,6 +72,9 @@ function summarize(store: Store, plans: Plan[], now: Date): EntitySummary {
     itemCount: store.entity.items.length,
     ordersLast30Days: store.orders.filter((order) => new Date(order.createdAt).getTime() >= since).length,
     salesLast30Days: roundMoney(recentPayments.reduce((sum, payment) => sum + payment.amount, 0)),
+    referralCode: store.account.referralCode,
+    referredBy: store.account.referredBy ? getPlatform().venues.get(store.account.referredBy)?.entity.name : undefined,
+    selfSignup: Boolean(store.account.selfSignup),
   };
 }
 
@@ -164,7 +171,11 @@ function readEmail(value: unknown, exceptSlug?: string): string {
  * Adds a business with a free trial (or straight onto a paid plan) and its owner's sign-in.
  * Returns the owner's first password: it is shown once and never stored in clear.
  */
-export function createEntity(body: Record<string, unknown>, now = new Date()): { entity: EntitySummary; ownerPassword: string } {
+export function createEntity(
+  body: Record<string, unknown>,
+  now = new Date(),
+  options: { ownerPassword?: string; selfSignup?: boolean } = {},
+): { entity: EntitySummary; ownerPassword: string } {
   const type = body.type as BusinessType;
   if (!businessTypeKeys.includes(type)) {
     throw new StoreError("Choose the type of business");
@@ -207,9 +218,84 @@ export function createEntity(body: Record<string, unknown>, now = new Date()): {
           currentPeriodEnd: addPeriod(now, cycle).toISOString(),
           payments: [paymentFor(plan, cycle, now, now)],
         };
-  const ownerPassword = generatePassword();
-  getPlatform().venues.set(slug, createVenue(entity, { owner, subscription }, { email: owner.email, passwordHash: hashPassword(ownerPassword) }));
+  const ownerPassword = options.ownerPassword ?? generatePassword();
+  const referrer = typeof body.referralCode === "string" ? findByReferralCode(body.referralCode) : undefined;
+  if (typeof body.referralCode === "string" && body.referralCode.trim() && !referrer) {
+    throw new StoreError("This referral code does not exist");
+  }
+  getPlatform().venues.set(
+    slug,
+    createVenue(
+      entity,
+      { owner, subscription, referralCode: uniqueReferralCode(), referredBy: referrer?.entity.slug, selfSignup: options.selfSignup || undefined },
+      { email: owner.email, passwordHash: hashPassword(ownerPassword) },
+    ),
+  );
   return { entity: getAdminEntity(slug, now), ownerPassword };
+}
+
+function findByReferralCode(code: string): Store | undefined {
+  const wanted = code.trim().toUpperCase();
+  return wanted ? [...getPlatform().venues.values()].find((store) => store.account.referralCode === wanted) : undefined;
+}
+
+function uniqueReferralCode(): string {
+  for (;;) {
+    const code = newReferralCode();
+    if (!findByReferralCode(code)) {
+      return code;
+    }
+  }
+}
+
+const signupTypes: BusinessType[] = ["restaurant", "cafe", "bakery", "bar", "pharmacy", "retail", "other"];
+
+/**
+ * Public sign-up: a business starts a 14-day Pro trial on its own, with the password it chose.
+ * A referral code from another business is optional.
+ */
+export function signupEntity(body: Record<string, unknown>, now = new Date()): { slug: string; email: string } {
+  const password = typeof body.password === "string" ? body.password : "";
+  if (password.length < 8 || password.length > 200) {
+    throw new StoreError("Choose a password of at least 8 characters");
+  }
+  if (!signupTypes.includes(body.type as BusinessType)) {
+    throw new StoreError("Choose the type of business");
+  }
+  const { entity } = createEntity(
+    {
+      type: body.type,
+      nameEn: body.name,
+      nameAr: body.nameAr,
+      ownerName: body.ownerName,
+      ownerEmail: body.email,
+      ownerPhone: body.phone,
+      planId: "pro",
+      cycle: "monthly",
+      trialDays: 14,
+      tableCount: body.tableCount ?? 10,
+      referralCode: body.referralCode,
+    },
+    now,
+    { ownerPassword: password, selfSignup: true },
+  );
+  return { slug: entity.slug, email: entity.owner.email };
+}
+
+/** The referring business's free month, given once when the business it referred first pays. */
+function rewardReferrer(store: Store, now: Date): void {
+  const referrer = store.account.referredBy ? getPlatform().venues.get(store.account.referredBy) : undefined;
+  if (!referrer || store.account.referralRewarded) {
+    return;
+  }
+  store.account.referralRewarded = true;
+  const subscription = referrer.account.subscription;
+  const key = subscription.status === "trial" ? "trialEndsAt" : "currentPeriodEnd";
+  const current = subscription[key] ? new Date(subscription[key]!) : now;
+  subscription[key] = addPeriod(current > now ? current : now, "monthly").toISOString();
+  if (subscription.status !== "trial") {
+    subscription.payments.unshift({ ...paymentFor(readPlan(subscription.planId), "monthly", current > now ? current : now, now, `Referral: ${store.entity.name.en}`), amount: 0 });
+  }
 }
 
 function paymentFor(plan: Plan, cycle: BillingCycle, periodStart: Date, now: Date, note?: string): SubscriptionPayment {
@@ -308,6 +394,9 @@ export function recordPayment(slug: string, body: Record<string, unknown>, now =
   subscription.status = "active";
   subscription.trialEndsAt = undefined;
   subscription.currentPeriodEnd = payment.periodEnd;
+  if (payment.amount > 0) {
+    rewardReferrer(store, now);
+  }
   return getAdminEntity(slug, now);
 }
 

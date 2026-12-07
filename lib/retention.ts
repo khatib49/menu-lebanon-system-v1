@@ -56,7 +56,7 @@ function uniqueCode(store: Store, random: () => number = Math.random): string {
   }
 }
 
-function issueVoucher(
+export function issueVoucher(
   store: Store,
   customer: Customer,
   kind: VoucherKind,
@@ -80,7 +80,7 @@ function issueVoucher(
   return voucher;
 }
 
-function queueMessage(
+export function queueMessage(
   store: Store,
   restaurant: Restaurant,
   customer: Customer,
@@ -415,8 +415,8 @@ export function getCustomers(slug: string, now = new Date()): CustomersData {
     messages: store.messages
       .filter((message) => message.status === "pending" || (message.sentAt ?? "") >= weekAgo)
       .map((message) => {
-        const customer = store.customers.find((candidate) => candidate.id === message.customerId)!;
-        return { ...message, customerName: customer.name, phone: customer.phone };
+        const customer = store.customers.find((candidate) => candidate.id === message.customerId);
+        return { ...message, customerName: customer?.name ?? message.to?.name ?? "", phone: customer?.phone ?? message.to?.phone ?? "" };
       }),
     stats: {
       customers: store.customers.length,
@@ -447,7 +447,7 @@ export function markMessageSent(slug: string, messageId: string): OutboxMessage 
   return message;
 }
 
-const serviceTypes: ServiceRequestType[] = ["waiter", "bill", "cake"];
+const serviceTypes: ServiceRequestType[] = ["waiter", "bill", "cake", "coal"];
 
 export type ServiceInput = { type?: unknown; personName?: unknown; timing?: unknown; note?: unknown };
 
@@ -460,6 +460,9 @@ export function createServiceRequest(slug: string, table: number, input: Service
   const type = input.type as ServiceRequestType;
   if (!serviceTypes.includes(type)) {
     throw new StoreError("Unknown request");
+  }
+  if (type === "coal" && !restaurant.options.coalService) {
+    throw new StoreError("Coal service is not available here");
   }
   if (type !== "cake") {
     // Pressing twice does not call twice.

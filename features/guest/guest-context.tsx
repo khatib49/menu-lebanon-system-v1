@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "@/lib/api-client";
 import { businessTypes } from "@/lib/platform";
+import { abVariant } from "./device";
 import type { BillView, FeatureKey, Order, PublicEntity } from "@/lib/types";
 
 export type CartLine = {
@@ -98,11 +99,20 @@ export function GuestProvider({
     [cartKey],
   );
 
+  // Photo tests: half the phones see each dish's second photo, always the same one on a phone.
+  const shown = useMemo<PublicEntity>(
+    () => ({
+      ...restaurant,
+      items: restaurant.items.map((item) => (item.photoB && abVariant(item.id) === "b" ? { ...item, photo: item.photoB } : item)),
+    }),
+    [restaurant],
+  );
+
   const value = useMemo<GuestContextValue>(
     () => ({
       slug,
       table,
-      restaurant,
+      restaurant: shown,
       has: (feature) => restaurant.access.features.includes(feature),
       words: { menu: businessTypes[restaurant.type].menuWord, spot: businessTypes[restaurant.type].spotWord },
       preview,
@@ -132,7 +142,7 @@ export function GuestProvider({
         ),
       clearCart: () => updateCart(() => []),
     }),
-    [slug, table, restaurant, preview, bill, refreshBill, orders, refreshOrders, cart, updateCart],
+    [slug, table, restaurant, shown, preview, bill, refreshBill, orders, refreshOrders, cart, updateCart],
   );
 
   return <GuestContext.Provider value={value}>{children}</GuestContext.Provider>;

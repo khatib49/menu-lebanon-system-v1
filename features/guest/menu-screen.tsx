@@ -1,9 +1,9 @@
 "use client";
 
-import { createContext, use, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, use, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Box, CheckCircle2, ChevronLeft, ChevronRight, Flame, Heart, List, Minus, Plus, Search, ShoppingBag, Sparkles, X } from "lucide-react";
+import { Box, CheckCircle2, ChevronLeft, ChevronRight, CloudOff, Flame, Heart, List, Minus, Plus, Search, ShoppingBag, Sparkles, Users, X } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { DishPhoto, PhotoCredit } from "@/components/dish-photo";
 import { DishModel } from "@/components/model-viewer";
@@ -13,7 +13,22 @@ import { fill } from "@/lib/i18n";
 import { basePrice } from "@/lib/menu";
 import { api } from "@/lib/api-client";
 import type { GuestAssistantReply } from "@/lib/assistant";
-import type { BillView, MenuCategory, MenuItem } from "@/lib/types";
+import type { BillView, MenuCategory, MenuItem, Order } from "@/lib/types";
+import { abVariant, deviceId, guestName, isOffline, offlineQueue, tasteHistory } from "./device";
+import {
+  AllergenChips,
+  BarcodeScanButton,
+  ItemDetails,
+  NameField,
+  Sheet,
+  StockAlertForm,
+  SurpriseButton,
+  TableCartBar,
+  TableCartSheet,
+  useAvoid,
+  useTableCart,
+  useTastePicks,
+} from "./menu-extras";
 import { GuestAssistant, SuggestedItems } from "./guest-assistant";
 import { useGuest } from "./guest-context";
 import { DishViewer } from "./dish-viewer";
@@ -48,6 +63,10 @@ function MenuFrame({ children }: { children: ReactNode }) {
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [viewerItem, setViewerItem] = useState<MenuItem | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [tableCartOpen, setTableCartOpen] = useState(false);
+  const [sentFromTable, setSentFromTable] = useState(false);
+  const { cart: tableCart, refresh: refreshTableCart } = useTableCart();
+  const { setBill, refreshOrders } = useGuest();
   const actions = useMemo<MenuActions>(() => ({ openItem: setSelectedItem, view3d: setViewerItem }), []);
 
   const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
@@ -60,8 +79,10 @@ function MenuFrame({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      {cartCount > 0 ? (
+      {cartCount > 0 || tableCart.lines.length > 0 ? (
         <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md p-4">
+          <TableCartBar cart={tableCart} onOpen={() => setTableCartOpen(true)} />
+          {cartCount > 0 ? (
           <button
             type="button"
             onClick={() => setCartOpen(true)}
@@ -71,8 +92,23 @@ function MenuFrame({ children }: { children: ReactNode }) {
             <span className="flex-1 text-start font-semibold">{t("viewOrder")}</span>
             <Money value={cartTotal} className="font-bold" showLbp={false} />
           </button>
+          ) : null}
         </div>
       ) : null}
+      {tableCartOpen ? (
+        <TableCartSheet
+          cart={tableCart}
+          refresh={refreshTableCart}
+          onClose={() => setTableCartOpen(false)}
+          onSent={(result) => {
+            setBill(result.bill);
+            void refreshOrders();
+            setTableCartOpen(false);
+            setSentFromTable(true);
+          }}
+        />
+      ) : null}
+      {sentFromTable ? <OrderSentSheet onClose={() => setSentFromTable(false)} /> : null}
 
       {selectedItem ? (
         <ItemSheet
@@ -85,7 +121,7 @@ function MenuFrame({ children }: { children: ReactNode }) {
         />
       ) : null}
       {has("ai_menu_assistant") ? <GuestAssistant raised={cartCount > 0} /> : null}
-      {cartOpen ? <CartSheet onClose={() => setCartOpen(false)} /> : null}
+      {cartOpen ? <CartSheet onClose={() => setCartOpen(false)} onShared={() => void refreshTableCart()} /> : null}
       {viewerItem ? <DishViewer item={viewerItem} onClose={() => setViewerItem(null)} /> : null}
     </MenuActionsContext.Provider>
   );
@@ -93,6 +129,7 @@ function MenuFrame({ children }: { children: ReactNode }) {
 
 function matches(item: MenuItem, query: string): boolean {
   return (
+    item.barcode === query ||
     item.name.ar.includes(query) ||
     item.name.en.toLowerCase().includes(query) ||
     item.description.en.toLowerCase().includes(query) ||
@@ -105,13 +142,17 @@ export function MenuScreen() {
   const { t, pick } = useLocale();
   const { restaurant, basePath, words } = useGuest();
   const [query, setQuery] = useState("");
+  const { avoid, toggle, safe } = useAvoid();
+  const picks = useTastePicks();
+  const visible = restaurant.items.filter(safe);
   const normalizedQuery = query.trim().toLowerCase();
-  const results = normalizedQuery ? restaurant.items.filter((item) => matches(item, normalizedQuery)) : [];
-  const offers = hotOffers(restaurant.items);
-  const loved = restaurant.items.filter((item) => item.popular && item.available).slice(0, 8);
+  const results = normalizedQuery ? visible.filter((item) => matches(item, normalizedQuery)) : [];
+  const offers = hotOffers(visible);
+  const loved = visible.filter((item) => item.popular && item.available).slice(0, 8);
   const categories = restaurant.categories
-    .map((category) => ({ category, items: restaurant.items.filter((item) => item.categoryId === category.id) }))
+    .map((category) => ({ category, items: visible.filter((item) => item.categoryId === category.id) }))
     .filter((entry) => entry.items.length > 0);
+  const hasBarcodes = restaurant.items.some((item) => item.barcode);
 
   return (
     <MenuFrame>
@@ -131,9 +172,12 @@ export function MenuScreen() {
             <button type="button" onClick={() => setQuery("")} aria-label={t("close")} className="text-muted">
               <X className="size-4" />
             </button>
+          ) : hasBarcodes ? (
+            <BarcodeScanButton onCode={setQuery} />
           ) : null}
         </label>
       </div>
+      <AllergenChips avoid={avoid} toggle={toggle} hidden={restaurant.items.length - visible.length} />
 
       {normalizedQuery ? (
         <section className="space-y-3 px-4 pt-5">
@@ -144,6 +188,21 @@ export function MenuScreen() {
         </section>
       ) : (
         <>
+          <div className="px-4 pt-4">
+            <SurpriseButton avoid={avoid} />
+          </div>
+
+          {picks ? (
+            <section className="pt-6">
+              <SectionTitle icon={<Sparkles className="size-5 text-gold" />} title={fill(t("becauseYouLiked"), { dish: pick(picks.because.name) })} />
+              <div className="snap-row flex gap-3 overflow-x-auto px-4 pb-2 scroll-ps-4">
+                {picks.items.filter(safe).map((item) => (
+                  <MiniCard key={item.id} item={item} />
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           {offers.length > 0 ? (
             <section className="pt-6">
               <SectionTitle icon={<Flame className="size-5 text-terracotta" />} title={t("hotOffers")} />
@@ -356,8 +415,10 @@ export function CategoryScreen({ params }: { params: Promise<{ category: string 
   const { t, pick } = useLocale();
   const { restaurant, basePath, has } = useGuest();
   const [viewMode, setView] = useState<"list" | "3d">("list");
+  const { avoid, toggle, safe } = useAvoid();
   const category = restaurant.categories.find((candidate) => candidate.id === categoryId);
-  const items = restaurant.items.filter((item) => item.categoryId === categoryId);
+  const allItems = restaurant.items.filter((item) => item.categoryId === categoryId);
+  const items = allItems.filter(safe);
   const image = category?.banner ?? items.find((item) => item.photo)?.photo?.url;
   const has3d = has("menu_3d") && items.some((item) => item.model3d);
   const view = has3d ? viewMode : "list";
@@ -442,6 +503,7 @@ export function CategoryScreen({ params }: { params: Promise<{ category: string 
         )}
       </div>
 
+      <AllergenChips avoid={avoid} toggle={toggle} hidden={allItems.length - items.length} />
       <div className="px-4 pt-4">
         {view === "list" ? (
           <div className="space-y-3">
@@ -478,7 +540,6 @@ function MenuItemRow({ item }: { item: MenuItem }) {
         <button
           type="button"
           onClick={onSelect}
-          disabled={!item.available}
           aria-label={pick(item.name)}
           className="block overflow-hidden rounded-2xl"
         >
@@ -499,14 +560,14 @@ function MenuItemRow({ item }: { item: MenuItem }) {
       <button
         type="button"
         onClick={onSelect}
-        disabled={!item.available}
         className="flex min-w-0 flex-1 flex-col gap-1 pb-9 text-start"
       >
         <span className="flex items-center gap-2">
           <span className="font-semibold">{pick(item.name)}</span>
           {basePrice(item) < item.price ? (
-            <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-on-gold" dir="ltr">
-              −{percentOff(item)}%
+            <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-on-gold">
+              {item.promoLabel ? `${pick(item.promoLabel)} ` : ""}
+              <bdi dir="ltr">−{percentOff(item)}%</bdi>
             </span>
           ) : item.popular ? (
             <span className="rounded-full bg-cedar-soft px-2 py-0.5 text-[10px] font-semibold text-cedar">
@@ -548,19 +609,6 @@ function Dish3dCard({ item }: { item: MenuItem }) {
   );
 }
 
-function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40" onClick={onClose}>
-      <div
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-[2rem] bg-cream p-5 shadow-xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function QuantityStepper({ value, onChange, min = 1 }: { value: number; onChange: (value: number) => void; min?: number }) {
   return (
     <div className="inline-flex items-center gap-3 rounded-full border border-sand bg-white p-1" dir="ltr">
@@ -587,8 +635,15 @@ function QuantityStepper({ value, onChange, min = 1 }: { value: number; onChange
 
 function ItemSheet({ item, onClose, onView3d }: { item: MenuItem; onClose: () => void; onView3d: () => void }) {
   const { t, pick } = useLocale();
-  const { restaurant, addToCart, has } = useGuest();
+  const { restaurant, addToCart, has, slug, preview } = useGuest();
   const groups = item.modifierGroups ?? [];
+
+  // Photo tests count who saw which photo.
+  useEffect(() => {
+    if (item.photoB && !preview) {
+      void api(`/api/restaurants/${slug}/ab`, { method: "POST", body: { itemId: item.id, variant: abVariant(item.id), event: "view" } }).catch(() => undefined);
+    }
+  }, [item.id, item.photoB, preview, slug]);
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
   const [selected, setSelected] = useState<string[]>(() =>
@@ -657,6 +712,10 @@ function ItemSheet({ item, onClose, onView3d }: { item: MenuItem; onClose: () =>
         </button>
       </div>
 
+      <ItemDetails item={item} />
+
+      {item.available ? (
+      <>
       {groups.map((group) => (
         <fieldset key={group.id} className="mt-5">
           <legend className="mb-2 flex w-full items-center justify-between text-sm font-semibold">
@@ -719,11 +778,39 @@ function ItemSheet({ item, onClose, onView3d }: { item: MenuItem; onClose: () =>
       ) : (
         <p className="mt-5 rounded-2xl bg-white p-4 text-center text-sm text-muted">{t("askStaffToOrder")}</p>
       )}
+      </>
+      ) : (
+        <>
+          <p className="mt-5 rounded-2xl bg-terracotta-soft p-3 text-center text-sm font-semibold text-terracotta">{t("unavailable")}</p>
+          {preview ? null : <StockAlertForm item={item} />}
+        </>
+      )}
     </Sheet>
   );
 }
 
-function CartSheet({ onClose }: { onClose: () => void }) {
+/** Shown after the table cart went to the kitchen. */
+function OrderSentSheet({ onClose }: { onClose: () => void }) {
+  const { t } = useLocale();
+  const router = useRouter();
+  const { basePath } = useGuest();
+  return (
+    <Sheet onClose={onClose}>
+      <div className="flex flex-col items-center gap-3 py-6 text-center">
+        <CheckCircle2 className="size-14 text-cedar" />
+        <p className="text-lg font-bold">{t("orderSent")}</p>
+        <div className="mt-4 grid w-full grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={onClose}>
+            {t("viewMenu")}
+          </Button>
+          <Button onClick={() => router.push(`${basePath}/pay`)}>{t("payBill")}</Button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function CartSheet({ onClose, onShared }: { onClose: () => void; onShared: () => void }) {
   const { t, pick } = useLocale();
   const router = useRouter();
   const { locale } = useLocale();
@@ -732,23 +819,59 @@ function CartSheet({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [upsell, setUpsell] = useState<GuestAssistantReply | "loading" | null>(null);
+  const [queued, setQueued] = useState(false);
+  const [name, setName] = useState(() => guestName.get());
   const total = cart.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+  const lines = cart.map((line) => ({
+    itemId: line.itemId,
+    quantity: line.quantity,
+    optionIds: line.optionIds,
+    note: line.note,
+    guestId: deviceId(),
+    guestName: name.trim() || undefined,
+  }));
+
+  /** Counts orders for the dishes in a photo test, and remembers the guest's taste. */
+  const afterOrder = () => {
+    tasteHistory.add(slug, cart.map((line) => line.itemId));
+    for (const line of cart) {
+      if (restaurant.items.find((item) => item.id === line.itemId)?.photoB) {
+        void api(`/api/restaurants/${slug}/ab`, { method: "POST", body: { itemId: line.itemId, variant: abVariant(line.itemId), event: "order" } }).catch(() => undefined);
+      }
+    }
+  };
+
+  const shareWithTable = async () => {
+    if (!name.trim()) {
+      setError(t("enterNameForTable"));
+      return;
+    }
+    setSending(true);
+    setError(null);
+    try {
+      guestName.set(name);
+      await api(`/api/restaurants/${slug}/tables/${table}/cart`, { method: "POST", body: { guestId: deviceId(), guestName: name.trim(), lines } });
+      afterOrder();
+      clearCart();
+      onShared();
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t("somethingWrong"));
+    } finally {
+      setSending(false);
+    }
+  };
 
   const sendOrder = async () => {
     setSending(true);
     setError(null);
+    const url = `/api/restaurants/${slug}/tables/${table}/orders`;
     try {
-      const data = await api<{ bill: BillView }>(`/api/restaurants/${slug}/tables/${table}/orders`, {
-        method: "POST",
-        body: {
-          lines: cart.map((line) => ({
-            itemId: line.itemId,
-            quantity: line.quantity,
-            optionIds: line.optionIds,
-            note: line.note,
-          })),
-        },
-      });
+      if (name.trim()) {
+        guestName.set(name);
+      }
+      const data = await api<{ bill: BillView; order: Order }>(url, { method: "POST", body: { lines } });
+      afterOrder();
       setBill(data.bill);
       clearCart();
       setSent(true);
@@ -761,11 +884,34 @@ function CartSheet({ onClose }: { onClose: () => void }) {
         .then(setUpsell)
         .catch(() => setUpsell(null));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("somethingWrong"));
+      // No connection (power cut, weak signal): the order waits on the phone and goes out when it is back.
+      if (isOffline(caught)) {
+        offlineQueue.add({ url, body: { lines } });
+        afterOrder();
+        clearCart();
+        setQueued(true);
+      } else {
+        setError(caught instanceof Error ? caught.message : t("somethingWrong"));
+      }
     } finally {
       setSending(false);
     }
   };
+
+  if (queued) {
+    return (
+      <Sheet onClose={onClose}>
+        <div className="flex flex-col items-center gap-3 py-6 text-center">
+          <CloudOff className="size-14 text-terracotta" />
+          <p className="text-lg font-bold">{t("orderQueued")}</p>
+          <p className="text-sm text-muted">{t("orderQueuedHint")}</p>
+          <Button variant="secondary" className="mt-2 w-full" onClick={onClose}>
+            {t("close")}
+          </Button>
+        </div>
+      </Sheet>
+    );
+  }
 
   if (sent) {
     return (
@@ -852,10 +998,18 @@ function CartSheet({ onClose }: { onClose: () => void }) {
             <span className="font-semibold">{t("total")}</span>
             <Money value={total} rate={restaurant.lbpRate} className="items-end text-lg font-bold" />
           </div>
+          <div className="mt-4">
+            <NameField value={name} onChange={setName} />
+          </div>
           {error ? <p className="mt-3 rounded-xl bg-terracotta-soft p-3 text-sm text-terracotta">{error}</p> : null}
           <Button className="mt-4 w-full" loading={sending} onClick={sendOrder}>
             {t("sendOrder")}
           </Button>
+          <Button variant="secondary" className="mt-2 w-full" disabled={sending} onClick={shareWithTable}>
+            <Users className="size-4" />
+            {t("addToTableOrder")}
+          </Button>
+          <p className="mt-2 text-center text-xs text-muted">{t("addToTableOrderHint")}</p>
         </>
       ) : null}
     </Sheet>

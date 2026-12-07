@@ -8,11 +8,21 @@ import { api } from "@/lib/api-client";
 import type { BrandSuggestion } from "@/lib/brand-ai";
 import { fontStacks } from "@/lib/brand-style";
 import { contrast, darkenForWhiteText, rgbToHex } from "@/lib/color";
-import type { Brand, BrandFont } from "@/lib/types";
+import type { Brand, BrandFont, LocalizedText } from "@/lib/types";
 import { useDashboard } from "./dashboard-shell";
 import { ErrorNote, ImageField, inputClass } from "./form-kit";
 
 const fonts: BrandFont[] = ["modern", "rounded", "elegant"];
+
+/** Ready-made looks the owner can start from (colors are brand data, applied with brandStyle). */
+const themePresets: Array<{ name: LocalizedText; primary: string; accent: string; surface: string; font: BrandFont }> = [
+  { name: { ar: "أرز", en: "Cedar" }, primary: "#1f6f4a", accent: "#d9a441", surface: "#faf6ef", font: "modern" },
+  { name: { ar: "ليالي بيروت", en: "Beirut nights" }, primary: "#1d2b53", accent: "#e0a84f", surface: "#f5f3ef", font: "elegant" },
+  { name: { ar: "متوسّط", en: "Mediterranean" }, primary: "#1b6ca8", accent: "#f2b134", surface: "#f6fafd", font: "rounded" },
+  { name: { ar: "رمل جبيل", en: "Byblos sand" }, primary: "#8a5a2b", accent: "#c8553d", surface: "#fbf5ec", font: "elegant" },
+  { name: { ar: "فرن", en: "Bakery" }, primary: "#b5523b", accent: "#e8b04a", surface: "#fff8ef", font: "rounded" },
+  { name: { ar: "صيدلية", en: "Pharmacy" }, primary: "#0f8f6f", accent: "#3cb4e6", surface: "#f4fbf9", font: "modern" },
+];
 
 /**
  * Picks the main colours out of an image in the browser: the image is shrunk to 64×64, the pixels are
@@ -57,7 +67,7 @@ async function extractColors(url: string): Promise<string[]> {
 }
 
 export function BrandScreen() {
-  const { t, locale } = useLocale();
+  const { t, pick, locale } = useLocale();
   const { data, slug, refresh } = useDashboard();
   const { restaurant } = data;
   const canStyle = restaurant.access.features.includes("custom_branding");
@@ -209,6 +219,32 @@ export function BrandScreen() {
                 {t("lockedFeature")} · {t("upgradeHint")}
               </p>
             ) : null}
+            <fieldset className="space-y-2" disabled={!canStyle}>
+              <legend className="mb-2 text-sm font-medium">{t("themePresets")}</legend>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {themePresets.map((preset) => {
+                  const chosen = draft.primary === preset.primary && draft.accent === preset.accent && draft.surface === preset.surface;
+                  return (
+                    <button
+                      key={preset.name.en}
+                      type="button"
+                      aria-pressed={chosen}
+                      onClick={() => setDraft((current) => ({ ...current, primary: preset.primary, accent: preset.accent, surface: preset.surface, font: preset.font }))}
+                      className={cn("flex items-center gap-2 rounded-2xl border p-2.5 text-start text-sm", chosen ? "border-cedar ring-2 ring-cedar/20" : "border-sand bg-white hover:border-cedar/40")}
+                    >
+                      <span className="flex shrink-0 overflow-hidden rounded-lg border border-sand">
+                        {[preset.primary, preset.accent, preset.surface].map((color) => (
+                          <span key={color} className="h-8 w-3" style={{ backgroundColor: color }} />
+                        ))}
+                      </span>
+                      <span className="font-semibold" style={{ fontFamily: fontStacks[preset.font] }}>
+                        {pick(preset.name)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
             <ImageField slug={slug} label={t("coverPhoto")} value={draft.cover} onChange={(url) => set("cover", url)} aspect="aspect-[3/1]" />
             <div className="grid gap-4 sm:grid-cols-3">
               <ColorInput label={t("mainColor")} hint={t("mainColorHint")} value={draft.primary} onChange={(value) => set("primary", value)} disabled={!canStyle} />

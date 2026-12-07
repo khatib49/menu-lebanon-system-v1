@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, ChefHat } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, ChefHat, Clock } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Card, cn } from "@/components/ui";
-import type { TranslationKey } from "@/lib/i18n";
+import { fill, type TranslationKey } from "@/lib/i18n";
 import type { Order, OrderStatus } from "@/lib/types";
 import { useGuest } from "./guest-context";
 
@@ -36,7 +37,51 @@ export function OrderTracker() {
   );
 }
 
-function OrderProgress({ order }: { order: Order }) {
+/** The current time, updated every few seconds. */
+function useNow(intervalMs: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), intervalMs);
+    return () => window.clearInterval(timer);
+  }, [intervalMs]);
+  return now;
+}
+
+/** Live wait time: a bar that fills up to the kitchen's estimate. */
+function WaitTime({ order }: { order: Order }) {
+  const { t } = useLocale();
+  const now = useNow(10000);
+  if (!order.etaMinutes || (order.status !== "new" && order.status !== "preparing")) {
+    return null;
+  }
+  const total = order.etaMinutes * 60 * 1000;
+  const elapsed = now - new Date(order.createdAt).getTime();
+  const left = Math.ceil((total - elapsed) / 60000);
+  const progress = Math.min(Math.max(elapsed / total, 0.04), 0.97);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between text-xs">
+        <span className="inline-flex items-center gap-1 font-medium">
+          <Clock className="size-3.5 text-cedar" />
+          {left > 1 ? fill(t("readyInMinutes"), { minutes: left }) : t("almostReady")}
+        </span>
+        <span className="text-muted">{fill(t("aboutMinutes"), { minutes: order.etaMinutes })}</span>
+      </div>
+      <div
+        className="h-2 overflow-hidden rounded-full bg-sand"
+        role="progressbar"
+        aria-label={t("waitTime")}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress * 100)}
+      >
+        <div className="h-full rounded-full bg-cedar transition-all duration-1000" style={{ width: `${progress * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export function OrderProgress({ order }: { order: Order }) {
   const { t, pick } = useLocale();
   const reached = steps.findIndex((step) => step.status === order.status);
 
@@ -67,6 +112,7 @@ function OrderProgress({ order }: { order: Order }) {
           </li>
         ))}
       </ol>
+      <WaitTime order={order} />
       <p className="line-clamp-2 text-xs text-muted">
         {order.lines.map((line) => `${line.quantity}× ${pick(line.name)}`).join(" · ")}
       </p>

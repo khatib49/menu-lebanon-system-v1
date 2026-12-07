@@ -8,71 +8,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-
-const base = (process.env.BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
-const slug = "beit-beirut";
-const api = `${base}/api/restaurants/${slug}`;
-
-const demoPassword = process.env.DEMO_OWNER_PASSWORD ?? "demo1234";
-const superPassword = process.env.SUPER_ADMIN_PASSWORD;
-
-/** Signs in and returns the session cookie ("name=value"). */
-async function signIn(path, body) {
-  const response = await fetch(`${base}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  assert.equal(response.status, 200, `sign in at ${path}`);
-  const cookie = response.headers.get("set-cookie") ?? "";
-  assert.match(cookie, /HttpOnly/);
-  return cookie.split(";")[0];
-}
-
-const ownerCookie = await signIn("/api/auth/login", { email: "owner@beitbeirut.demo", password: demoPassword });
-
-/** `as`: whose session to send: the demo owner's (default), another cookie, or null for none. */
-async function call(path, { method = "GET", body, form, as = ownerCookie } = {}) {
-  const headers = {};
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-  }
-  if (as) {
-    headers.Cookie = as;
-  }
-  const response = await fetch(path.startsWith("http") ? path : `${api}${path}`, {
-    method,
-    headers,
-    body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
-  });
-  const type = response.headers.get("content-type") ?? "";
-  const data = type.includes("json") ? await response.json() : await response.arrayBuffer();
-  return { status: response.status, data, type };
-}
-
-async function ok(path, options) {
-  const result = await call(path, options);
-  assert.equal(result.status, 200, `${options?.method ?? "GET"} ${path}: ${JSON.stringify(result.data)}`);
-  return result.data;
-}
-
-async function fails(path, options, status = 400) {
-  const result = await call(path, options);
-  assert.equal(result.status, status, `${options?.method ?? "GET"} ${path} should fail with ${status}`);
-  assert.equal(typeof result.data.message, "string");
-  return result.data.message;
-}
-
-/** Dishes with a required choice (portion) get its first option. */
-const portions = { "shish-taouk": ["regular"], "mixed-grill": ["regular"], kafta: ["regular"] };
-const order = (table, lines) =>
-  ok(`/tables/${table}/orders`, {
-    method: "POST",
-    body: { lines: lines.map((line) => ({ optionIds: portions[line.itemId], ...line })) },
-  });
-const clear = (table) => ok(`/tables/${table}/bill`, { method: "DELETE" });
-let phoneCounter = 0;
-const newPhone = () => `03 ${String(100000 + Date.now() % 800000 + phoneCounter++).slice(-6)}`;
+import { base, call, clear, demoPassword, fails, newPhone, ok, order, ownerCookie, signIn, slug, superPassword } from "./helpers.mjs";
 
 describe("restaurant and menu", () => {
   test("serves the restaurant with its menu, photos and 3D plates", async () => {
@@ -190,7 +126,7 @@ describe("paying", () => {
     await fails("/tables/10/bill/payments", { method: "POST", body: { splitMode: "full", method: "card", tip: 0 } }, 404);
 
     const review = await ok("/tables/10/reviews", { method: "POST", body: { rating: 5, comment: "Great hummus" } });
-    assert.equal(review.rating, 5);
+    assert.equal(review.review.rating, 5);
     await fails("/tables/10/reviews", { method: "POST", body: { rating: 9 } });
 
     await clear(10);

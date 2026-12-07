@@ -1,5 +1,7 @@
-import { getRestaurant, newId, requireFeature, roundMoney, StoreError } from "./store";
-import type { Brand, BrandFont, LocalizedText, MenuCategory, MenuItem, Restaurant } from "./types";
+import { normalizePhone } from "./rewards";
+import { notifyBackInStock } from "./shop";
+import { getRestaurant, getStore, newId, requireFeature, roundMoney, StoreError } from "./store";
+import type { Allergen, Brand, BrandFont, LocalizedText, MenuCategory, MenuItem, Restaurant, VenueOptions } from "./types";
 
 /**
  * What a business owner edits: the business details, the look of the guest menu (brand), the
@@ -9,6 +11,54 @@ import type { Brand, BrandFont, LocalizedText, MenuCategory, MenuItem, Restauran
 
 const fonts: BrandFont[] = ["modern", "rounded", "elegant"];
 const tags = ["vegetarian", "spicy", "gluten-free", "nuts"] as const;
+export const allergens: Allergen[] = ["nuts", "gluten", "dairy", "egg", "sesame", "fish"];
+
+function readHttpsUrl(value: unknown, field: string): string | undefined {
+  if (value === null || value === undefined || value === "") {
+    return undefined;
+  }
+  if (typeof value !== "string" || value.length > 500 || !/^https:\/\/[^\s"'<>]+$/.test(value)) {
+    throw new StoreError(`Enter a valid https link for ${field}`);
+  }
+  return value;
+}
+
+/** Owner switches for the extra services; checked on a copy so a bad field changes nothing. */
+function readOptions(entity: Restaurant, value: unknown): VenueOptions {
+  const raw = (value ?? {}) as Record<string, unknown>;
+  const options: VenueOptions = structuredClone(entity.options);
+  for (const key of ["pickup", "reservations", "coalService", "prescriptions"] as const) {
+    if (raw[key] !== undefined) {
+      options[key] = Boolean(raw[key]);
+    }
+  }
+  if ("whatsapp" in raw) {
+    if (raw.whatsapp === null || raw.whatsapp === "") {
+      options.whatsapp = undefined;
+    } else {
+      const phone = typeof raw.whatsapp === "string" ? normalizePhone(raw.whatsapp) : null;
+      if (!phone) {
+        throw new StoreError("Enter a valid WhatsApp number");
+      }
+      options.whatsapp = phone;
+    }
+  }
+  if ("googleReviewUrl" in raw) {
+    options.googleReviewUrl = readHttpsUrl(raw.googleReviewUrl, "the Google review page");
+  }
+  if (raw.stampCard !== undefined) {
+    const card = raw.stampCard as Record<string, unknown>;
+    const needed = card.stampsNeeded === undefined ? options.stampCard.stampsNeeded : Number(card.stampsNeeded);
+    if (!Number.isInteger(needed) || needed < 2 || needed > 20) {
+      throw new StoreError("A stamp card needs between 2 and 20 stamps");
+    }
+    const categoryIds = Array.isArray(card.categoryIds)
+      ? entity.categories.map((category) => category.id).filter((id) => (card.categoryIds as unknown[]).includes(id))
+      : options.stampCard.categoryIds;
+    options.stampCard = { enabled: card.enabled === undefined ? options.stampCard.enabled : Boolean(card.enabled), stampsNeeded: needed, categoryIds };
+  }
+  return options;
+}
 
 function readText(value: unknown, field: string, { required = true, max = 120 } = {}): LocalizedText {
   const raw = (value ?? {}) as Partial<LocalizedText>;
@@ -76,6 +126,9 @@ export function updateSettings(slug: string, body: Record<string, unknown>): Res
       throw new StoreError("Enter between 1 and 500 tables");
     }
     entity.tableCount = count;
+  }
+  if (body.options !== undefined) {
+    entity.options = readOptions(entity, body.options);
   }
   return entity;
 }
@@ -202,6 +255,51 @@ function applyItemFields(entity: Restaurant, item: MenuItem, body: Record<string
     const url = readMediaUrl(body.photo);
     item.photo = url ? { url } : undefined;
   }
+  if ("photoB" in body) {
+    const url = readMediaUrl(body.photoB);
+    item.photoB = url ? { url } : undefined;
+  }
+  if (body.allergens !== undefined) {
+    item.allergens = Array.isArray(body.allergens) ? allergens.filter((allergen) => (body.allergens as unknown[]).includes(allergen)) : [];
+  }
+  if ("story" in body) {
+    const story = body.story ? readText(body.story, "story", { required: false, max: 600 }) : undefined;
+    item.story = story && (story.ar || story.en) ? story : undefined;
+  }
+  if ("videoUrl" in body) {
+    item.videoUrl = readHttpsUrl(body.videoUrl, "the video");
+  }
+  if ("prepMinutes" in body) {
+    if (body.prepMinutes === null || body.prepMinutes === "") {
+      item.prepMinutes = undefined;
+    } else {
+      const minutes = Number(body.prepMinutes);
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180) {
+        throw new StoreError("Kitchen time must be between 1 and 180 minutes");
+      }
+      item.prepMinutes = minutes;
+    }
+  }
+  if ("comboItemIds" in body) {
+    const ids = Array.isArray(body.comboItemIds) ? body.comboItemIds : [];
+    if (ids.some((id) => id === item.id || !entity.items.some((candidate) => candidate.id === id))) {
+      throw new StoreError("A combo can only include other items of the menu");
+    }
+    item.comboItemIds = ids.length ? [...new Set(ids as string[])].slice(0, 12) : undefined;
+  }
+  if ("barcode" in body) {
+    if (body.barcode === null || body.barcode === "") {
+      item.barcode = undefined;
+    } else if (typeof body.barcode === "string" && /^\d{6,14}$/.test(body.barcode.trim())) {
+      const barcode = body.barcode.trim();
+      if (entity.items.some((candidate) => candidate.id !== item.id && candidate.barcode === barcode)) {
+        throw new StoreError("Another item already has this barcode");
+      }
+      item.barcode = barcode;
+    } else {
+      throw new StoreError("A barcode has 6 to 14 digits");
+    }
+  }
 }
 
 export function addItem(slug: string, body: Record<string, unknown>): MenuItem {
@@ -235,13 +333,17 @@ export function updateItem(slug: string, itemId: string, body: Record<string, un
   }
   // Validate on a copy so a bad field leaves the item as it was.
   const draft: MenuItem = structuredClone(item);
+  const wasAvailable = item.available;
   applyItemFields(entity, draft, body);
-  Object.assign(item, draft);
-  if (draft.offerPrice === undefined) {
-    delete item.offerPrice;
+  for (const key of Object.keys(item) as Array<keyof MenuItem>) {
+    if (draft[key] === undefined) {
+      delete item[key];
+    }
   }
-  if (draft.photo === undefined) {
-    delete item.photo;
+  Object.assign(item, draft);
+  // Back in stock: the guests who asked get their message ready on the Customers page.
+  if (!wasAvailable && item.available) {
+    notifyBackInStock(getStore(slug), item);
   }
   return item;
 }
@@ -251,6 +353,8 @@ export function deleteItem(slug: string, itemId: string): { deleted: true } {
   if (!entity.items.some((item) => item.id === itemId)) {
     throw new StoreError("Item not found", 404);
   }
-  entity.items = entity.items.filter((item) => item.id !== itemId);
+  entity.items = entity.items
+    .filter((item) => item.id !== itemId)
+    .map((item) => (item.comboItemIds?.includes(itemId) ? { ...item, comboItemIds: item.comboItemIds.filter((id) => id !== itemId) } : item));
   return { deleted: true };
 }

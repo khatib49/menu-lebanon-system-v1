@@ -1,4 +1,5 @@
 import { defaultOptionIds, unitPriceFor } from "./menu";
+import { applyPromotions } from "./promotions";
 import { demoOwnerPassword, hashPassword } from "./password";
 import { accessFor, addDaysIso, addPeriod, createDefaultPlans } from "./platform";
 import { createDemoRestaurant, createSampleEntities } from "./seed";
@@ -15,7 +16,17 @@ import type {
   OrderStatus,
   Payment,
   PaymentMethod,
+  CashDetails,
   Restaurant,
+  AbStats,
+  GiftCard,
+  PrescriptionRequest,
+  Promotion,
+  Reservation,
+  Staff,
+  StockAlert,
+  TableCartLine,
+  VenueEvent,
   Customer,
   OutboxMessage,
   EntityAccount,
@@ -51,6 +62,22 @@ export type Store = {
   tablePeople: Map<string, TablePerson[]>;
   /** Set once the sample customers have been generated (see lib/retention.ts). */
   customersSeeded: boolean;
+  staff: Staff[];
+  promotions: Promotion[];
+  events: VenueEvent[];
+  reservations: Reservation[];
+  prescriptions: PrescriptionRequest[];
+  stockAlerts: StockAlert[];
+  giftCards: GiftCard[];
+  /** Views and orders of each dish's photo A and photo B. */
+  abStats: Map<string, AbStats>;
+  /** The shared cart of each table, filled from several phones. */
+  tableCarts: Map<string, TableCartLine[]>;
+  /** Stamps of each rewards member, and the payments already stamped. */
+  stampCards: Map<string, { stamps: number; earned: number }>;
+  stampedPayments: Set<string>;
+  /** Times a happy guest was invited to post a Google review. */
+  googleInvites: number;
 };
 
 export class StoreError extends Error {
@@ -232,6 +259,18 @@ export function createVenue(entity: Restaurant, account: EntityAccount, login: S
     serviceRequests: [],
     tablePeople: new Map(),
     customersSeeded: false,
+    staff: [],
+    promotions: [],
+    events: [],
+    reservations: [],
+    prescriptions: [],
+    stockAlerts: [],
+    giftCards: [],
+    abStats: new Map(),
+    tableCarts: new Map(),
+    stampCards: new Map(),
+    stampedPayments: new Set(),
+    googleInvites: 0,
   };
 }
 
@@ -242,6 +281,7 @@ function seedStore(): Store {
     restaurant,
     {
       owner: { name: "Rami Haddad", email: "owner@beitbeirut.demo", phone: "+96170000001" },
+      referralCode: "BEIRUT",
       subscription: {
         planId: "premium",
         cycle: "yearly",
@@ -370,7 +410,7 @@ export function getAccess(slug: string, now = new Date()) {
  * (no 3D models without the 3D feature, the default look without custom branding).
  */
 export function publicEntity(slug: string): PublicEntity {
-  const entity = getRestaurant(slug);
+  const entity = pricedEntity(slug);
   const access = getAccess(slug);
   const features = new Set(access.features);
   return {
@@ -380,6 +420,12 @@ export function publicEntity(slug: string): PublicEntity {
     items: features.has("menu_3d") ? entity.items : entity.items.map((item) => ({ ...item, model3d: undefined })),
     access,
   };
+}
+
+/** The menu with running promotions applied to the prices (what guests see and pay). */
+export function pricedEntity(slug: string, now = new Date()): Restaurant {
+  const store = getStore(slug);
+  return getAccess(slug, now).features.includes("promotions") ? applyPromotions(store.entity, store.promotions, now) : store.entity;
 }
 
 const defaultLook = { primary: "#1f6f4a", accent: "#d9a441", surface: "#faf6ef", font: "modern" as const };
@@ -415,7 +461,10 @@ function priceDiscounts(bill: Bill, subtotal: number): BillDiscount[] {
   };
   const freeTotal = bill.discounts.reduce((sum, discount) => sum + (discount.percent === undefined ? freeDish(discount) : 0), 0);
   return bill.discounts.map((discount) =>
-    discount.percent !== undefined
+    discount.kind === "gift"
+      ? // Gift cards take a fixed amount off, set when the card was used.
+        discount
+      : discount.percent !== undefined
       ? // Percentages apply to what is left after free dishes.
         { ...discount, amount: roundMoney(((subtotal - freeTotal) * discount.percent) / 100) }
       : { ...discount, amount: freeDish(discount) },
@@ -448,12 +497,25 @@ export type OrderLineInput = {
   quantity: number;
   optionIds?: string[];
   note?: string;
+  /** Who at the table ordered it (group ordering). */
+  guestId?: string;
+  guestName?: string;
 };
 
-/** Validates the requested lines, records them as a kitchen order and adds them to the bill. */
-function createOrder(store: Store, restaurant: Restaurant, bill: Bill, lines: OrderLineInput[]): Order {
-  const now = new Date().toISOString();
-  const orderLines: OrderLine[] = lines.map((input) => {
+const DEFAULT_PREP_MINUTES = 10;
+
+/** Minutes until an order is ready: its slowest dish, plus a little for each order already in the kitchen. */
+export function estimateMinutes(store: Store, restaurant: Restaurant, lines: OrderLine[]): number {
+  const slowest = Math.max(
+    ...lines.map((line) => restaurant.items.find((item) => item.id === line.itemId)?.prepMinutes ?? DEFAULT_PREP_MINUTES),
+  );
+  const queue = store.orders.filter((order) => order.status === "new" || order.status === "preparing").length;
+  return Math.round(slowest + Math.min(queue, 10) * 2);
+}
+
+/** Validates the requested lines and prices them (with running promotions). */
+export function buildOrderLines(restaurant: Restaurant, lines: OrderLineInput[]): OrderLine[] {
+  return lines.map((input) => {
     const item = restaurant.items.find((candidate) => candidate.id === input.itemId);
     if (!item) {
       throw new StoreError(`Unknown item ${input.itemId}`);
@@ -482,10 +544,15 @@ function createOrder(store: Store, restaurant: Restaurant, bill: Bill, lines: Or
       modifiers: options.map((option) => option.name),
       unitPrice: unitPriceFor(item, options.map((option) => option.id)),
       quantity: input.quantity,
-      note: input.note?.slice(0, 200) || undefined,
+      note: typeof input.note === "string" ? input.note.slice(0, 200) || undefined : undefined,
     };
   });
+}
 
+/** Validates the requested lines, records them as a kitchen order and adds them to the bill. */
+function createOrder(store: Store, restaurant: Restaurant, bill: Bill, lines: OrderLineInput[]): Order {
+  const now = new Date().toISOString();
+  const orderLines = buildOrderLines(restaurant, lines);
   const order: Order = {
     id: newId("ord"),
     number: store.nextOrderNumber++,
@@ -495,12 +562,15 @@ function createOrder(store: Store, restaurant: Restaurant, bill: Bill, lines: Or
     total: orderTotal(orderLines),
     createdAt: now,
     updatedAt: now,
+    etaMinutes: estimateMinutes(store, restaurant, orderLines),
   };
   store.orders.push(order);
 
   bill.lines.push(
-    ...orderLines.map<BillLine>((line) => ({
+    ...orderLines.map<BillLine>((line, index) => ({
       ...line,
+      guestId: typeof lines[index].guestId === "string" ? lines[index].guestId!.slice(0, 40) : undefined,
+      guestName: typeof lines[index].guestName === "string" ? lines[index].guestName!.trim().slice(0, 30) || undefined : undefined,
       id: newId("line"),
       orderId: order.id,
       paidQuantity: 0,
@@ -513,9 +583,9 @@ function createOrder(store: Store, restaurant: Restaurant, bill: Bill, lines: Or
 /** Sends ordered items to the kitchen and adds them to the table's open bill, opening one when needed. */
 export function addOrder(slug: string, table: number, lines: OrderLineInput[]): { bill: BillView; order: Order } {
   requireFeature(slug, "ordering");
-  const restaurant = getRestaurant(slug);
+  const restaurant = pricedEntity(slug);
   assertTable(restaurant, table);
-  if (lines.length === 0) {
+  if (!Array.isArray(lines) || lines.length === 0) {
     throw new StoreError("The order is empty");
   }
 
@@ -577,6 +647,19 @@ export function updateOrderStatus(slug: string, orderId: string, status: OrderSt
 
   order.status = status;
   order.updatedAt = new Date().toISOString();
+  // A pick-up order is paid at the counter when it is collected.
+  if (order.pickup && status === "served") {
+    store.payments.unshift({
+      id: newId("pay"),
+      table: 0,
+      amount: order.total,
+      tip: 0,
+      total: order.total,
+      method: "cash",
+      splitMode: "full",
+      createdAt: order.updatedAt,
+    });
+  }
   return order;
 }
 
@@ -588,9 +671,30 @@ export type PaymentInput = {
   amount?: number;
   /** Used by the "items" split. */
   lines?: Array<{ lineId: string; quantity: number }>;
+  /** Cash payments: dollars and Lebanese pounds handed over. */
+  cash?: { usd?: unknown; lbp?: unknown };
 };
 
-const paymentMethods: PaymentMethod[] = ["card", "apple_pay", "google_pay", "wallet"];
+export const paymentMethods: PaymentMethod[] = ["card", "apple_pay", "google_pay", "wallet", "whish", "omt", "cash"];
+
+/** The active waiter serving a table, if the owner assigned one. */
+export function staffForTable(store: Store, table: number): Staff | undefined {
+  return store.staff.find((member) => member.active && member.tables.includes(table));
+}
+
+/** Cash in dollars and pounds for a charge: what it is worth and the change, in dollars and in pounds (rounded down to 1,000). */
+export function cashChange(charge: number, usd: number, lbp: number, rate: number): CashDetails {
+  if (![usd, lbp].every((value) => Number.isFinite(value) && value >= 0)) {
+    throw new StoreError("Enter the cash amounts");
+  }
+  const given = usd + lbp / rate;
+  const change = given - charge;
+  if (change < -0.005) {
+    throw new StoreError("The cash is less than the amount to pay");
+  }
+  const changeUsd = roundMoney(Math.max(change, 0));
+  return { usd: roundMoney(usd), lbp: Math.round(lbp), changeUsd, changeLbp: Math.floor((changeUsd * rate) / 1000) * 1000 };
+}
 
 /** Records a (simulated) payment against the table's open bill. */
 export function payBill(slug: string, table: number, input: PaymentInput): { bill: BillView; payment: Payment } {
@@ -645,6 +749,10 @@ export function payBill(slug: string, table: number, input: PaymentInput): { bil
   if (tip < 0 || tip > amount) {
     throw new StoreError("Invalid tip");
   }
+  const cash =
+    input.method === "cash"
+      ? cashChange(roundMoney(amount + tip), Number(input.cash?.usd ?? 0) || 0, Number(input.cash?.lbp ?? 0) || 0, restaurant.lbpRate)
+      : undefined;
 
   if (input.splitMode === "items") {
     for (const selection of input.lines!) {
@@ -662,6 +770,8 @@ export function payBill(slug: string, table: number, input: PaymentInput): { bil
     splitMode: input.splitMode,
     lines: input.splitMode === "items" ? input.lines : undefined,
     createdAt: new Date().toISOString(),
+    staffId: staffForTable(getStore(slug), table)?.id,
+    cash,
   };
   bill.payments.push(payment);
   getStore(slug).payments.unshift(payment);
@@ -684,23 +794,46 @@ export function clearTable(slug: string, table: number): void {
   assertTable(restaurant, table);
   getStore(slug).bills.delete(billKey(slug, table));
   getStore(slug).tablePeople.delete(billKey(slug, table));
+  getStore(slug).tableCarts.delete(billKey(slug, table));
 }
 
-export function addReview(slug: string, table: number, rating: number, comment?: string): Review {
+/**
+ * Saves a guest's rating (and of their waiter). Happy guests (4-5 stars) get the business's Google
+ * review link when it has one; lower ratings stay private for the owner.
+ */
+export function addReview(
+  slug: string,
+  table: number,
+  rating: number,
+  comment?: string,
+  staffRating?: unknown,
+): { review: Review; googleReviewUrl?: string } {
   const restaurant = getRestaurant(slug);
   assertTable(restaurant, table);
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    throw new StoreError("Rating must be between 1 and 5");
+  }
+  const store = getStore(slug);
+  const staff = staffForTable(store, table);
+  const waiterRating = Number(staffRating);
+  if (staffRating !== undefined && staffRating !== null && (!Number.isInteger(waiterRating) || waiterRating < 1 || waiterRating > 5)) {
     throw new StoreError("Rating must be between 1 and 5");
   }
   const review: Review = {
     id: newId("rev"),
     table,
     rating,
-    comment: comment?.trim().slice(0, 500) || undefined,
+    comment: typeof comment === "string" ? comment.trim().slice(0, 500) || undefined : undefined,
     createdAt: new Date().toISOString(),
+    staffId: staff?.id,
+    staffRating: staff && staffRating !== undefined && staffRating !== null ? waiterRating : undefined,
   };
-  getStore(slug).reviews.unshift(review);
-  return review;
+  store.reviews.unshift(review);
+  const googleReviewUrl = rating >= 4 ? restaurant.options.googleReviewUrl : undefined;
+  if (googleReviewUrl) {
+    store.googleInvites += 1;
+  }
+  return { review, googleReviewUrl };
 }
 
 /** Sets or removes a dish's photo or 3D scan. Removing the GLB also removes the USDZ that goes with it. */
@@ -800,6 +933,10 @@ export function getDashboard(slug: string): DashboardData {
         ? Math.round((ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length) * 10) / 10
         : null,
       pendingMessages: store.messages.filter((message) => message.status === "pending").length,
+      inbox:
+        store.prescriptions.filter((request) => request.status === "new").length +
+        store.orders.filter((order) => order.pickup && order.status === "new").length,
+      pendingBookings: store.reservations.filter((reservation) => reservation.status === "pending").length,
       openTables: tables.filter((entry) => entry.bill?.status === "open").length,
       outstanding: roundMoney(
         tables.reduce((sum, entry) => sum + (entry.bill?.status === "open" ? entry.bill.summary.remaining : 0), 0),

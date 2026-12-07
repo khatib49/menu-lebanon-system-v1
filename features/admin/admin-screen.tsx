@@ -436,6 +436,11 @@ function BusinessDialog({ entity, plans, onClose, reload }: { entity: EntitySumm
           <p className="text-xs text-muted" dir="ltr">
             {entity.owner.email} {entity.owner.phone ? `· ${entity.owner.phone}` : ""}
           </p>
+          <p className="text-xs text-muted">
+            {t("referralCode")}: <span className="font-mono" dir="ltr">{entity.referralCode}</span>
+            {entity.referredBy ? ` · ${t("referredBy")} /${entity.referredBy}` : ""}
+            {entity.selfSignup ? ` · ${t("selfSignup")}` : ""}
+          </p>
         </div>
         <StatusPill status={access.status} />
       </div>

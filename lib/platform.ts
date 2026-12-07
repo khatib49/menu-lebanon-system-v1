@@ -8,6 +8,7 @@ import type {
   Plan,
   Restaurant,
   Subscription,
+  VenueOptions,
 } from "./types";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -138,6 +139,22 @@ export const featureInfo: Record<FeatureKey, { name: LocalizedText; description:
     name: { ar: "تصميم بهوية العلامة", en: "Custom branding" },
     description: { ar: "الشعار والألوان والخط، مع مساعد تصميم ذكي", en: "Logo, colours and font, with an AI design helper" },
   },
+  pickup: {
+    name: { ar: "الطلب المسبق والاستلام", en: "Order ahead & pick up" },
+    description: { ar: "الزبون يطلب ويستلم من الكاونتر", en: "Guests order ahead and collect at the counter" },
+  },
+  reservations: {
+    name: { ar: "الحجوزات والفعاليات", en: "Bookings & events" },
+    description: { ar: "حجز طاولة، سهرات ومباريات", en: "Table bookings, live music and match nights" },
+  },
+  promotions: {
+    name: { ar: "العروض والنمو", en: "Promotions & growth" },
+    description: { ar: "ساعة سعيدة، بطاقة أختام، تقييمات Google واختبار الصور", en: "Happy hour, stamp card, Google reviews and photo tests" },
+  },
+  gift_cards: {
+    name: { ar: "بطاقات الهدايا", en: "Gift cards" },
+    description: { ar: "هدايا للعائلة من أي مكان بالعالم", en: "Gifts for family, bought from anywhere in the world" },
+  },
 };
 
 export const featureKeys = Object.keys(featureInfo) as FeatureKey[];
@@ -150,7 +167,7 @@ export function createDefaultPlans(): Plan[] {
       description: { ar: "منيو رقمي بهويتك مع الطلب من الطاولة", en: "Your branded digital menu with table ordering" },
       monthlyPrice: 19,
       yearlyPrice: 190,
-      features: ["ordering", "custom_branding"],
+      features: ["ordering", "custom_branding", "pickup"],
       maxTables: 10,
     },
     {
@@ -159,7 +176,7 @@ export function createDefaultPlans(): Plan[] {
       description: { ar: "الطلب والدفع وخدمة الطاولة وبرنامج الولاء", en: "Ordering, payments, table service and loyalty" },
       monthlyPrice: 49,
       yearlyPrice: 490,
-      features: ["ordering", "payments", "table_service", "rewards", "custom_branding"],
+      features: ["ordering", "payments", "table_service", "rewards", "custom_branding", "pickup", "reservations", "promotions"],
       maxTables: 30,
     },
     {
@@ -206,6 +223,23 @@ export function accessFor(entity: Restaurant, subscription: Subscription, plans:
     features: usable ? plan.features : [],
     maxTables: plan.maxTables,
   };
+}
+
+/** Which extra services a new business starts with, by type. */
+export function defaultOptions(type: BusinessType): VenueOptions {
+  return {
+    pickup: type !== "bar",
+    reservations: type === "restaurant" || type === "bar",
+    coalService: false,
+    prescriptions: type === "pharmacy",
+    stampCard: { enabled: type === "cafe" || type === "bakery", stampsNeeded: 6, categoryIds: [] },
+  };
+}
+
+/** Code a business shares with other businesses: a free month when they first pay. */
+export function newReferralCode(): string {
+  const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  return Array.from({ length: 6 }, () => letters[Math.floor(Math.random() * letters.length)]).join("");
 }
 
 export function defaultBrand(type: BusinessType): Brand {

@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { CheckCircle2, CreditCard, Divide, ListChecks, PenLine, ShieldCheck, Smartphone, Star, Wallet } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Banknote, CheckCircle2, CreditCard, Divide, ExternalLink, ListChecks, PenLine, ShieldCheck, Smartphone, Stamp, Star, UserRound, Wallet } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Button, Card, Money, Spinner, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { formatTime } from "@/lib/format";
-import type { TranslationKey } from "@/lib/i18n";
+import { fill, type TranslationKey } from "@/lib/i18n";
 import type { BillView, Payment, PaymentMethod, SplitMode } from "@/lib/types";
 import { useGuest } from "./guest-context";
+import { deviceId, guestName, wallet } from "./device";
 import { CodeInput } from "./rewards";
 import { GuestHeader } from "./guest-shell";
 
@@ -160,6 +161,7 @@ function BillStep({
                 <span className="flex-1">
                   <span className={cn("block text-sm font-medium", fullyPaid && "line-through")}>
                     {pick(line.name)}
+                    {line.guestName ? <span className="ms-1.5 text-xs font-normal text-muted">· {line.guestName}</span> : null}
                   </span>
                   {line.modifiers.length || line.note ? (
                     <span className="block text-xs text-muted">
@@ -196,7 +198,7 @@ function BillStep({
         </div>
       </Card>
 
-      {has("rewards") ? (
+      {has("rewards") || has("gift_cards") ? (
         <details className="rounded-3xl border border-sand bg-white px-5 py-3">
           <summary className="cursor-pointer text-sm font-semibold">{t("haveACode")}</summary>
           <div className="pt-3">
@@ -237,7 +239,26 @@ function BillStep({
 
       {splitMode === "items" ? (
         <Card className="p-0">
-          <p className="px-5 pt-4 text-sm font-semibold">{t("selectItems")}</p>
+          <div className="flex items-center justify-between gap-2 px-5 pt-4">
+            <p className="text-sm font-semibold">{t("selectItems")}</p>
+            {bill.lines.some((line) => line.guestId === deviceId() && line.paidQuantity < line.quantity) ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setItemSelection(
+                    Object.fromEntries(
+                      bill.lines
+                        .filter((line) => line.guestId === deviceId() && line.paidQuantity < line.quantity)
+                        .map((line) => [line.id, line.quantity - line.paidQuantity]),
+                    ),
+                  )
+                }
+                className="rounded-full bg-cedar-soft px-3 py-1 text-xs font-semibold text-cedar"
+              >
+                {t("selectMine")}
+              </button>
+            ) : null}
+          </div>
           <ul className="divide-y divide-sand">
             {bill.lines.map((line) => {
               const unpaid = line.quantity - line.paidQuantity;
@@ -246,6 +267,7 @@ function BillStep({
                 <li key={line.id} className="flex items-center gap-3 px-5 py-3">
                   <span className="flex-1 text-sm">
                     {pick(line.name)}
+                    {line.guestName ? <span className="ms-1.5 text-xs text-muted">· {line.guestName}</span> : null}
                     {unpaid === 0 ? <span className="ms-2 text-xs text-cedar">· {t("alreadyPaid")}</span> : null}
                   </span>
                   {unpaid > 0 ? (
@@ -360,7 +382,33 @@ const methods: Array<{ id: PaymentMethod; icon: typeof CreditCard }> = [
   { id: "apple_pay", icon: Smartphone },
   { id: "google_pay", icon: Smartphone },
   { id: "wallet", icon: Wallet },
+  { id: "whish", icon: Smartphone },
+  { id: "omt", icon: Smartphone },
+  { id: "cash", icon: Banknote },
 ];
+
+/** Who serves the table, if the owner assigned someone: the tip goes to them. */
+function useWaiter(): string | null {
+  const { slug, table } = useGuest();
+  const [waiter, setWaiter] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ waiter: { name: string } | null }>(`/api/restaurants/${slug}/tables/${table}/waiter`)
+      .then((data) => setWaiter(data.waiter?.name ?? null))
+      .catch(() => undefined);
+  }, [slug, table]);
+  return waiter;
+}
+
+/** Cash in dollars and pounds: what is still missing, or the change to give back (pounds rounded down to 1,000). */
+function cashSummary(charge: number, usd: number, lbp: number, rate: number): { missing: number; changeUsd: number; changeLbp: number } {
+  const given = usd + lbp / rate;
+  const change = Math.round((given - charge) * 100) / 100;
+  return {
+    missing: change < 0 ? -change : 0,
+    changeUsd: Math.max(change, 0),
+    changeLbp: Math.floor((Math.max(change, 0) * rate) / 1000) * 1000,
+  };
+}
 
 function CheckoutStep({
   amount,
@@ -382,12 +430,16 @@ function CheckoutStep({
   const [method, setMethod] = useState<PaymentMethod>("card");
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cashUsd, setCashUsd] = useState("");
+  const [cashLbp, setCashLbp] = useState("");
+  const waiter = useWaiter();
 
   const tip =
     tipPercent === "custom"
       ? Math.min(roundMoney(Number(customTip) || 0), amount)
       : roundMoney((amount * tipPercent) / 100);
   const charge = roundMoney(amount + tip);
+  const cash = cashSummary(charge, Number(cashUsd) || 0, Number(cashLbp) || 0, restaurant.lbpRate);
 
   const pay = async () => {
     setPaying(true);
@@ -404,6 +456,7 @@ function CheckoutStep({
             method,
             tip,
             amount,
+            cash: method === "cash" ? { usd: Number(cashUsd) || 0, lbp: Number(cashLbp) || 0 } : undefined,
             lines:
               splitMode === "items"
                 ? Object.entries(itemSelection)
@@ -433,7 +486,15 @@ function CheckoutStep({
       </Card>
 
       <section>
-        <h2 className="mb-3 font-bold">{t("addTip")}</h2>
+        <h2 className="mb-1 font-bold">{t("addTip")}</h2>
+        {waiter ? (
+          <p className="mb-3 flex items-center gap-1.5 text-sm text-muted">
+            <UserRound className="size-4 text-cedar" />
+            {fill(t("servedByTipGoes"), { name: waiter })}
+          </p>
+        ) : (
+          <div className="mb-3" />
+        )}
         <div className="grid grid-cols-5 gap-2">
           {restaurant.tipPresets.map((percent) => (
             <button
@@ -491,6 +552,31 @@ function CheckoutStep({
             </button>
           ))}
         </div>
+        {method === "whish" || method === "omt" ? <p className="mt-2 text-xs text-muted">{t("walletPayHint")}</p> : null}
+        {method === "cash" ? (
+          <Card className="mt-3 space-y-3">
+            <p className="text-sm font-semibold">{t("cashGiven")}</p>
+            <div className="grid grid-cols-2 gap-2" dir="ltr">
+              <label className="flex items-center gap-1 rounded-2xl border border-sand px-3 py-2.5">
+                <span className="text-muted">$</span>
+                <input inputMode="decimal" aria-label={t("cashUsd")} value={cashUsd} onChange={(event) => setCashUsd(event.target.value.replace(/[^\d.]/g, ""))} placeholder="0" className="w-full bg-transparent font-semibold outline-none" />
+              </label>
+              <label className="flex items-center gap-1 rounded-2xl border border-sand px-3 py-2.5">
+                <span className="text-xs text-muted">LBP</span>
+                <input inputMode="numeric" aria-label={t("cashLbp")} value={cashLbp} onChange={(event) => setCashLbp(event.target.value.replace(/\D/g, ""))} placeholder="0" className="w-full bg-transparent font-semibold outline-none" />
+              </label>
+            </div>
+            {cash.missing > 0 ? (
+              <p className="text-sm text-terracotta">
+                {t("cashMissing")}: <Money value={cash.missing} rate={restaurant.lbpRate} className="inline-flex" />
+              </p>
+            ) : (
+              <p className="text-sm font-semibold text-cedar">
+                {t("yourChange")}: <bdi dir="ltr">${cash.changeUsd.toFixed(2)}</bdi> {t("or")} <bdi dir="ltr">LBP {cash.changeLbp.toLocaleString("en-US")}</bdi>
+              </p>
+            )}
+          </Card>
+        ) : null}
       </section>
 
       <Card className="space-y-1.5 text-sm">
@@ -504,7 +590,7 @@ function CheckoutStep({
 
       {error ? <p className="rounded-xl bg-terracotta-soft p-3 text-sm text-terracotta">{error}</p> : null}
 
-      <Button className="w-full py-4 text-base" loading={paying} onClick={pay}>
+      <Button className="w-full py-4 text-base" loading={paying} disabled={method === "cash" && cash.missing > 0} onClick={pay}>
         {paying ? (
           t("processing")
         ) : (
@@ -523,17 +609,22 @@ function CheckoutStep({
 
 function SuccessStep({ payment, bill }: { payment: Payment; bill: BillView }) {
   const { t, locale, pick } = useLocale();
-  const { restaurant, slug, table, basePath } = useGuest();
+  const { restaurant, slug, table, has, basePath } = useGuest();
+  const waiter = useWaiter();
   const [rating, setRating] = useState(0);
+  const [staffRating, setStaffRating] = useState(0);
   const [comment, setComment] = useState("");
   const [sending, setSending] = useState(false);
-  const [reviewed, setReviewed] = useState(false);
+  const [reviewed, setReviewed] = useState<{ googleReviewUrl?: string } | null>(null);
 
   const sendReview = async () => {
     setSending(true);
     try {
-      await api(`/api/restaurants/${slug}/tables/${table}/reviews`, { method: "POST", body: { rating, comment } });
-      setReviewed(true);
+      const result = await api<{ googleReviewUrl?: string }>(`/api/restaurants/${slug}/tables/${table}/reviews`, {
+        method: "POST",
+        body: { rating, comment, staffRating: waiter && staffRating ? staffRating : undefined },
+      });
+      setReviewed(result);
     } finally {
       setSending(false);
     }
@@ -561,6 +652,12 @@ function SuccessStep({ payment, bill }: { payment: Payment; bill: BillView }) {
           <span>{t("total")}</span>
           <Money value={payment.total} rate={restaurant.lbpRate} className="items-end" />
         </div>
+        {payment.cash ? (
+          <p className="rounded-xl bg-cedar-soft p-2 text-xs font-semibold text-cedar">
+            {t("yourChange")}: <bdi dir="ltr">${payment.cash.changeUsd.toFixed(2)}</bdi> {t("or")}{" "}
+            <bdi dir="ltr">LBP {payment.cash.changeLbp.toLocaleString("en-US")}</bdi>
+          </p>
+        ) : null}
         <p className="text-xs text-muted">
           {t(payment.method)} · #{payment.id.slice(-6).toUpperCase()}
         </p>
@@ -571,21 +668,39 @@ function SuccessStep({ payment, bill }: { payment: Payment; bill: BillView }) {
         ) : null}
       </Card>
 
+      {has("rewards") && restaurant.options.stampCard.enabled ? <StampCollector paymentId={payment.id} /> : null}
+
       <Card>
         {reviewed ? (
-          <p className="text-center font-semibold text-cedar">{t("reviewThanks")}</p>
+          <div className="space-y-3 text-center">
+            <p className="font-semibold text-cedar">{t("reviewThanks")}</p>
+            {reviewed.googleReviewUrl ? (
+              <>
+                <p className="text-sm text-muted">{t("shareOnGoogleHint")}</p>
+                <a
+                  href={reviewed.googleReviewUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-ink px-4 py-2.5 text-sm font-semibold text-white"
+                >
+                  <ExternalLink className="size-4" />
+                  {t("shareOnGoogle")}
+                </a>
+              </>
+            ) : null}
+          </div>
         ) : (
           <div className="space-y-3">
             <p className="text-center font-bold">{t("rateVisit")}</p>
-            <div className="flex justify-center gap-2" dir="ltr">
-              {[1, 2, 3, 4, 5].map((value) => (
-                <button key={value} type="button" onClick={() => setRating(value)} aria-label={`${value}`}>
-                  <Star className={cn("size-9", value <= rating ? "fill-gold text-gold" : "text-sand")} />
-                </button>
-              ))}
-            </div>
+            <Stars value={rating} onChange={setRating} />
             {rating > 0 ? (
               <>
+                {waiter ? (
+                  <div className="space-y-1 rounded-2xl bg-sand/40 p-3 text-center">
+                    <p className="text-sm font-semibold">{fill(t("rateWaiter"), { name: waiter })}</p>
+                    <Stars value={staffRating} onChange={setStaffRating} small />
+                  </div>
+                ) : null}
                 <textarea
                   value={comment}
                   onChange={(event) => setComment(event.target.value)}
@@ -607,5 +722,94 @@ function SuccessStep({ payment, bill }: { payment: Payment; bill: BillView }) {
         {t("backToTable")}
       </Link>
     </main>
+  );
+}
+
+function Stars({ value, onChange, small = false }: { value: number; onChange: (value: number) => void; small?: boolean }) {
+  return (
+    <div className="flex justify-center gap-2" dir="ltr">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <button key={star} type="button" onClick={() => onChange(star)} aria-label={`${star}`}>
+          <Star className={cn(small ? "size-7" : "size-9", star <= value ? "fill-gold text-gold" : "text-sand")} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Collects this visit's stamp with the guest's phone; a full card gives a free dish code. */
+function StampCollector({ paymentId }: { paymentId: string }) {
+  const { t, locale } = useLocale();
+  const { slug, restaurant } = useGuest();
+  const [phone, setPhone] = useState("");
+  const [name, setName] = useState(() => guestName.get());
+  const [needName, setNeedName] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ stamps: number; stampsNeeded: number; rewardCode?: string } | null>(null);
+
+  const collect = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api<{ stamps: number; stampsNeeded: number; rewardCode?: string }>(`/api/restaurants/${slug}/stamps`, {
+        method: "POST",
+        body: { phone, name: name || undefined, paymentId, locale },
+      });
+      setStatus(result);
+      const business = restaurant.name;
+      wallet.add({ slug, business, kind: "stamps", code: phone.replace(/\D/g, "").slice(-4), label: t("stampCard"), progress: { stamps: result.stamps, needed: result.stampsNeeded } });
+      if (result.rewardCode) {
+        wallet.add({ slug, business, kind: "reward", code: result.rewardCode, label: t("stampReward") });
+      }
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : t("somethingWrong");
+      if (/name/i.test(message)) {
+        setNeedName(true);
+      }
+      setError(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const needed = restaurant.options.stampCard.stampsNeeded;
+  return (
+    <Card className="space-y-3">
+      <p className="flex items-center gap-2 font-bold">
+        <Stamp className="size-5 text-gold" />
+        {t("stampCard")}
+      </p>
+      {status ? (
+        <>
+          <div className="flex flex-wrap gap-1.5" aria-label={`${status.stamps} / ${status.stampsNeeded}`}>
+            {Array.from({ length: status.stampsNeeded }, (_, index) => (
+              <span key={index} className={cn("grid size-8 place-items-center rounded-full border-2", index < status.stamps ? "border-gold bg-gold text-on-gold" : "border-sand")}>
+                {index < status.stamps ? "★" : ""}
+              </span>
+            ))}
+          </div>
+          {status.rewardCode ? (
+            <p className="rounded-xl bg-cedar-soft p-3 text-sm font-semibold text-cedar">
+              {t("stampCardFull")} <span className="font-mono tracking-widest" dir="ltr">{status.rewardCode}</span>
+            </p>
+          ) : (
+            <p className="text-sm text-muted">{fill(t("stampsLeft"), { count: status.stampsNeeded - status.stamps })}</p>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-muted">{fill(t("stampCardHint"), { count: needed })}</p>
+          <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" dir="ltr" placeholder="03 123 456" aria-label={t("phone")} className="w-full rounded-2xl border border-sand px-4 py-3 text-sm outline-none focus:border-cedar" />
+          {needName ? (
+            <input value={name} onChange={(event) => setName(event.target.value)} placeholder={t("yourName")} aria-label={t("yourName")} className="w-full rounded-2xl border border-sand px-4 py-3 text-sm outline-none focus:border-cedar" />
+          ) : null}
+          {error ? <p className="text-xs text-terracotta">{error}</p> : null}
+          <Button className="w-full" variant="secondary" loading={busy} disabled={!phone.trim()} onClick={collect}>
+            {t("collectStamp")}
+          </Button>
+        </>
+      )}
+    </Card>
   );
 }

@@ -93,9 +93,15 @@ function OrderCard({ order }: { order: Order }) {
   return (
     <Card className={cn("space-y-3 p-4", order.status === "cancelled" && "opacity-60")}>
       <div className="flex items-center justify-between">
-        <span className="font-bold">
-          {t("table")} {order.table}
-        </span>
+        {order.pickup ? (
+          <span className="font-bold text-cedar">
+            {t("walletPickup")} · {order.pickup.name} · <span className="font-mono" dir="ltr">{order.pickup.code}</span>
+          </span>
+        ) : (
+          <span className="font-bold">
+            {t("table")} {order.table}
+          </span>
+        )}
         <span className="text-xs text-muted" dir="ltr">
           #{order.number}
         </span>

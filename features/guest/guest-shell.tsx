@@ -10,6 +10,7 @@ import { api } from "@/lib/api-client";
 import { brandStyle } from "@/lib/brand-style";
 import type { Brand, LocalizedText, PublicEntity } from "@/lib/types";
 import { GuestProvider } from "./guest-context";
+import { OfflineSupport } from "./offline";
 
 export function GuestShell({
   params,
@@ -66,6 +67,7 @@ export function GuestShell({
         <Unavailable name={shown.name} />
       ) : shown ? (
         <GuestProvider slug={slug} table={tableNumber} restaurant={shown} preview={preview}>
+          {preview ? null : <OfflineSupport />}
           {children}
         </GuestProvider>
       ) : (

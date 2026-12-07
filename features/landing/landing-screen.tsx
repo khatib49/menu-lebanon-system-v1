@@ -17,6 +17,9 @@ const copy = {
     signIn: "دخول أصحاب الأنشطة",
     otherDemos: "أنشطة أخرى على المنصة: مقهى، صيدلية، فرن",
     superAdmin: "لوحة المشرف العام",
+    discover: "اكتشف العروض والسهرات",
+    wallet: "محفظتي",
+    signup: "افتح حسابك مجاناً",
     features: [
       ["QR لكل طاولة", "رمز خاص بكل طاولة يفتح المنيو والفاتورة"],
       ["منيو رقمي", "عربي وإنكليزي، بالدولار والليرة"],
@@ -35,6 +38,9 @@ const copy = {
     signIn: "Business sign-in",
     otherDemos: "Other businesses on the platform: a coffee shop, a pharmacy, a bakery",
     superAdmin: "Super admin panel",
+    discover: "Discover deals and events",
+    wallet: "My wallet",
+    signup: "Open your account free",
     features: [
       ["QR per table", "A unique code that opens the menu and that table's bill"],
       ["Digital menu", "Arabic and English, in USD and LBP"],
@@ -79,6 +85,17 @@ export function LandingScreen() {
             className="rounded-2xl border border-sand bg-white px-6 py-3.5 font-semibold hover:bg-sand/50"
           >
             {text.tryDashboard}
+          </Link>
+          <Link href="/signup" className="rounded-2xl border border-cedar px-6 py-3.5 font-semibold text-cedar hover:bg-cedar-soft">
+            {text.signup}
+          </Link>
+        </div>
+        <div className="mt-4 flex flex-wrap justify-center gap-4 text-sm font-semibold">
+          <Link href="/discover" className="text-cedar underline underline-offset-4">
+            {text.discover}
+          </Link>
+          <Link href="/wallet" className="text-cedar underline underline-offset-4">
+            {text.wallet}
           </Link>
         </div>
       </section>

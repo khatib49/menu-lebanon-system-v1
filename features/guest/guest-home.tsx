@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, CreditCard, MapPin, Receipt } from "lucide-react";
+import { BookOpen, CalendarDays, CreditCard, FileText, Gift, MapPin, Receipt, ShoppingBag, Wallet } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Logo, Money } from "@/components/ui";
 import { useGuest } from "./guest-context";
@@ -14,6 +14,15 @@ export function GuestHome() {
   const { restaurant, table, bill, basePath, has, words } = useGuest();
   const { brand } = restaurant;
   const openBill = bill?.status === "open" ? bill : null;
+  const venue = `/r/${restaurant.slug}`;
+  const { options } = restaurant;
+  const extras = [
+    has("reservations") && options.reservations ? { href: `${venue}/book`, label: t("bookTitle"), icon: CalendarDays } : null,
+    has("pickup") && options.pickup ? { href: `${venue}/pickup`, label: t("pickupTitle"), icon: ShoppingBag } : null,
+    has("gift_cards") ? { href: `${venue}/gift`, label: t("giftTitle"), icon: Gift } : null,
+    options.prescriptions ? { href: `${venue}/prescription`, label: t("prescriptionTitle"), icon: FileText } : null,
+    { href: "/wallet", label: t("walletTitle"), icon: Wallet },
+  ].filter((extra) => extra !== null);
 
   return (
     <main className="flex flex-1 flex-col">
@@ -94,6 +103,15 @@ export function GuestHome() {
         {has("ordering") ? <OrderTracker /> : null}
         {has("table_service") ? <ServicePanel /> : null}
         {has("rewards") ? <RewardsCard /> : null}
+
+        <nav aria-label={t("moreFromUs")} className="grid grid-cols-2 gap-2 pt-1 text-sm font-semibold">
+          {extras.map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} className="flex items-center gap-2 rounded-2xl border border-sand bg-white px-3 py-3">
+              <Icon className="size-4 text-cedar" />
+              {label}
+            </Link>
+          ))}
+        </nav>
       </section>
 
       <footer className="mt-auto flex flex-col items-center gap-2 px-6 py-8 text-center text-xs text-muted">

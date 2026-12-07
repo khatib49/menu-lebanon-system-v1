@@ -9,7 +9,8 @@ import { api, upload } from "@/lib/api-client";
 import { formatUsd } from "@/lib/format";
 import { fill } from "@/lib/i18n";
 import { basePrice } from "@/lib/menu";
-import type { LocalizedText, MenuCategory, MenuItem } from "@/lib/types";
+import type { Allergen, LocalizedText, MenuCategory, MenuItem } from "@/lib/types";
+import { allergenKeys, allergenLabel } from "@/features/guest/menu-extras";
 import { useDashboard } from "./dashboard-shell";
 import { BilingualInput, Dialog, ErrorNote, Field, ImageField, inputClass, Switch } from "./form-kit";
 
@@ -217,6 +218,13 @@ function ItemDialog({ item, categoryId, onClose }: { item?: MenuItem; categoryId
     popular: item?.popular ?? false,
     tags: item?.tags ?? [],
     photo: item?.photo?.url,
+    photoB: item?.photoB?.url,
+    allergens: item?.allergens ?? ([] as Allergen[]),
+    story: item?.story ?? blankText(),
+    videoUrl: item?.videoUrl ?? "",
+    prepMinutes: item?.prepMinutes ? String(item.prepMinutes) : "",
+    barcode: item?.barcode ?? "",
+    comboItemIds: item?.comboItemIds ?? ([] as string[]),
   }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -251,6 +259,13 @@ function ItemDialog({ item, categoryId, onClose }: { item?: MenuItem; categoryId
     popular: draft.popular,
     tags: draft.tags,
     photo: draft.photo ?? null,
+    photoB: draft.photoB ?? null,
+    allergens: draft.allergens,
+    story: draft.story,
+    videoUrl: draft.videoUrl.trim() || null,
+    prepMinutes: draft.prepMinutes || null,
+    barcode: draft.barcode.trim() || null,
+    comboItemIds: draft.comboItemIds,
   };
 
   return (
@@ -356,6 +371,70 @@ function ItemDialog({ item, categoryId, onClose }: { item?: MenuItem; categoryId
           );
         })}
       </fieldset>
+
+      <fieldset className="space-y-1.5 text-sm font-medium">
+        <legend className="mb-1.5">{t("allergensLabel")}</legend>
+        <div className="flex flex-wrap gap-2">
+          {allergenKeys.map((allergen) => {
+            const on = draft.allergens.includes(allergen);
+            return (
+              <button
+                key={allergen}
+                type="button"
+                aria-pressed={on}
+                onClick={() => set("allergens", on ? draft.allergens.filter((other) => other !== allergen) : [...draft.allergens, allergen])}
+                className={cn("rounded-full border px-3 py-1 text-xs font-medium", on ? "border-terracotta bg-terracotta-soft text-terracotta" : "border-sand bg-white")}
+              >
+                {t(allergenLabel[allergen])}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <details className="rounded-2xl border border-sand bg-white px-4 py-3" open={Boolean(item?.story || item?.videoUrl || item?.barcode || item?.comboItemIds?.length || item?.photoB)}>
+        <summary className="cursor-pointer text-sm font-semibold">{t("moreDetails")}</summary>
+        <div className="space-y-4 pt-4">
+          <BilingualInput label={t("chefStory")} value={draft.story} onChange={(value) => set("story", value)} multiline maxLength={600} />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label={t("dishVideo")} hint={t("videoHint")}>
+              <input value={draft.videoUrl} onChange={(event) => set("videoUrl", event.target.value)} placeholder="https://…" dir="ltr" className={inputClass} />
+            </Field>
+            <Field label={t("prepTime")} hint={t("prepTimeHint")}>
+              <input inputMode="numeric" value={draft.prepMinutes} onChange={(event) => set("prepMinutes", event.target.value.replace(/\D/g, ""))} dir="ltr" className={inputClass} />
+            </Field>
+            <Field label={t("barcodeLabel")} hint={t("barcodeHint")}>
+              <input inputMode="numeric" value={draft.barcode} onChange={(event) => set("barcode", event.target.value.replace(/\D/g, ""))} dir="ltr" className={inputClass} />
+            </Field>
+          </div>
+          <fieldset className="space-y-1.5 text-sm font-medium">
+            <legend className="mb-1.5">{t("comboLabel")}</legend>
+            <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+              {data.restaurant.items
+                .filter((other) => other.id !== item?.id && !other.comboItemIds?.length)
+                .map((other) => {
+                  const on = draft.comboItemIds.includes(other.id);
+                  return (
+                    <button
+                      key={other.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => set("comboItemIds", on ? draft.comboItemIds.filter((id) => id !== other.id) : [...draft.comboItemIds, other.id])}
+                      className={cn("rounded-full border px-3 py-1 text-xs", on ? "border-cedar bg-cedar-soft text-cedar" : "border-sand bg-white")}
+                    >
+                      {pick(other.name)}
+                    </button>
+                  );
+                })}
+            </div>
+            <span className="block text-xs font-normal text-muted">{t("comboHint")}</span>
+          </fieldset>
+          <div className="grid gap-4 sm:grid-cols-[12rem_1fr] sm:items-center">
+            <ImageField slug={slug} label={t("photoBLabel")} value={draft.photoB} onChange={(value) => set("photoB", value)} aspect="aspect-square" />
+            <p className="text-xs text-muted">{t("photoBHint")}</p>
+          </div>
+        </div>
+      </details>
       <ErrorNote message={error} />
     </Dialog>
   );

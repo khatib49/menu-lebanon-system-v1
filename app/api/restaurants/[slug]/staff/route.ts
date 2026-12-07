@@ -1,0 +1,20 @@
+import { handle } from "@/lib/api-handler";
+import { requireOwner } from "@/lib/auth";
+import { addStaff, getStaff } from "@/lib/growth";
+
+export async function GET(request: Request, context: RouteContext<"/api/restaurants/[slug]/staff">) {
+  const { slug } = await context.params;
+  return handle(() => {
+    requireOwner(request, slug);
+    return { staff: getStaff(slug) };
+  });
+}
+
+/** Body: name, tables. */
+export async function POST(request: Request, context: RouteContext<"/api/restaurants/[slug]/staff">) {
+  const { slug } = await context.params;
+  return handle(async () => {
+    requireOwner(request, slug);
+    return addStaff(slug, await request.json());
+  });
+}

@@ -417,7 +417,9 @@ export function CodeInput({ onApplied, initialCode = "" }: { onApplied?: (bill: 
     setBusy(true);
     setMessage(null);
     try {
-      const { bill } = await api<{ bill: BillView }>(`/api/restaurants/${slug}/tables/${table}/vouchers`, {
+      // Gift card codes start with GIFT; the others are reward codes.
+      const kind = code.trim().toUpperCase().startsWith("GIFT") ? "bill/gift" : "vouchers";
+      const { bill } = await api<{ bill: BillView }>(`/api/restaurants/${slug}/tables/${table}/${kind}`, {
         method: "POST",
         body: { code },
       });
@@ -484,7 +486,9 @@ export function RewardsCard() {
     setApplying(code);
     setError("");
     try {
-      const { bill } = await api<{ bill: BillView }>(`/api/restaurants/${slug}/tables/${table}/vouchers`, {
+      // Gift card codes start with GIFT; the others are reward codes.
+      const kind = code.trim().toUpperCase().startsWith("GIFT") ? "bill/gift" : "vouchers";
+      const { bill } = await api<{ bill: BillView }>(`/api/restaurants/${slug}/tables/${table}/${kind}`, {
         method: "POST",
         body: { code },
       });

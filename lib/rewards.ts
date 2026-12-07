@@ -88,6 +88,7 @@ export const voucherLabels: Record<VoucherKind, LocalizedText> = {
   birthday: { ar: "حلوى مجانية لعيد ميلادك", en: "Free birthday dessert" },
   friend: { ar: "خصم صديق", en: "Friend discount" },
   friend_thanks: { ar: "خصم لأنك جبت صديق", en: "Thanks for bringing a friend" },
+  stamp: { ar: "هدية بطاقة الأختام", en: "Stamp card reward" },
 };
 
 /** The discount a code gives: a free dish from some categories, or a percentage. */
@@ -100,6 +101,10 @@ export function voucherReward(
   }
   if (kind === "birthday") {
     return { type: "free_item", categoryIds: restaurant.rewards.dessertCategoryIds };
+  }
+  if (kind === "stamp") {
+    const categoryIds = restaurant.options.stampCard.categoryIds;
+    return { type: "free_item", categoryIds: categoryIds.length ? categoryIds : restaurant.categories.map((category) => category.id) };
   }
   return { type: "percent", percent: restaurant.rewards.friendPercent };
 }
@@ -127,6 +132,9 @@ export function messageBody(
     birthday: `عيد ميلاد سعيد ${name}! 🎂 من ${place}: حلوى مجانية بأي زيارة لغاية ${until}. الكود: ${code}.`,
     birthday_extension: `${name}، لسّا بدنا نحتفل فيك! 🎂 مدّدنا هدية عيد ميلادك (حلوى مجانية) لغاية ${until}. الكود: ${code}.`,
     friend_thanks: `شكرا ${name} لأنك جبت صديق على ${place}! إلك خصم ${percent}% بزيارتك الجاية. الكود: ${code} — صالح لغاية ${until}.`,
+    stamp: `مبروك ${name}! كمّلت بطاقة الأختام بـ${place} 🎉 الهدية علينا. الكود: ${code} — صالح لغاية ${until}.`,
+    back_in_stock: `${name}، الشي يلي طلبته رجع متوفّر بـ${place}.`,
+    gift: `${name}، وصلتك هدية من ${place} 🎁 الكود: ${code}.`,
   };
   const en: Record<MessageKind, string> = {
     welcome: `Hi ${name}! Thanks for visiting ${place}. Your next appetizer is on us 🎁 Code: ${code}, valid until ${until}.`,
@@ -134,6 +142,9 @@ export function messageBody(
     birthday: `Happy birthday ${name}! 🎂 ${place} invites you to a free dessert on any visit until ${until}. Code: ${code}.`,
     birthday_extension: `${name}, we still want to celebrate you! 🎂 Your free birthday dessert is extended until ${until}. Code: ${code}.`,
     friend_thanks: `Thanks for bringing a friend to ${place}, ${name}! Enjoy ${percent}% off your next visit. Code: ${code}, valid until ${until}.`,
+    stamp: `Congrats ${name}! Your stamp card at ${place} is full 🎉 The reward is on us. Code: ${code}, valid until ${until}.`,
+    back_in_stock: `${name}, what you asked for is back in stock at ${place}.`,
+    gift: `${name}, you received a gift from ${place} 🎁 Code: ${code}.`,
   };
   return (locale === "ar" ? ar : en)[kind];
 }

@@ -34,9 +34,12 @@ export function OverviewScreen() {
 
   return (
     <div className="space-y-8">
-      <header>
-        <p className="text-sm text-muted">{t("dashboard")}</p>
-        <h1 className="text-2xl font-bold">{pick(restaurant.name)}</h1>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted">{t("dashboard")}</p>
+          <h1 className="text-2xl font-bold">{pick(restaurant.name)}</h1>
+        </div>
+        <QuickRate key={restaurant.lbpRate} rate={restaurant.lbpRate} />
       </header>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -225,5 +228,58 @@ function TableCard({ entry }: { entry: TableState }) {
         {t("guestView")}
       </Link>
     </Card>
+  );
+}
+
+/** The dollar rate moves often in Lebanon: change it from the overview in one step. */
+function QuickRate({ rate }: { rate: number }) {
+  const { t } = useLocale();
+  const { slug, refresh } = useDashboard();
+  const [value, setValue] = useState(String(rate));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const changed = Number(value) !== rate;
+
+  const save = async () => {
+    setBusy(true);
+    setError(false);
+    try {
+      await api(`/api/restaurants/${slug}/settings`, { method: "PATCH", body: { lbpRate: Number(value) } });
+      await refresh();
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      className="flex items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <label className="text-xs text-muted">
+        {t("lbpRateQuick")}
+        <span className="mt-1 flex items-center gap-1 rounded-xl border border-sand bg-white px-3 py-2 text-sm font-semibold text-ink" dir="ltr">
+          $1 =
+          <input
+            inputMode="numeric"
+            value={value}
+            onChange={(event) => setValue(event.target.value.replace(/\D/g, ""))}
+            className={cn("w-24 bg-transparent outline-none", error && "text-terracotta")}
+            aria-label={t("lbpRateQuick")}
+          />
+          LBP
+        </span>
+      </label>
+      {changed ? (
+        <Button type="submit" loading={busy} className="px-3 py-2">
+          {t("save")}
+        </Button>
+      ) : null}
+    </form>
   );
 }
