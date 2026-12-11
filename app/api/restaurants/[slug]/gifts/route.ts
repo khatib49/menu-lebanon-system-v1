@@ -1,4 +1,4 @@
-import { handle } from "@/lib/api-handler";
+import { handle, readJson } from "@/lib/api-handler";
 import { buyGiftCard } from "@/lib/growth";
 
 /** Buys a gift card (simulated payment). Body: amount, method, fromName, toName, toPhone, message. */
@@ -7,6 +7,6 @@ export async function POST(request: Request, context: RouteContext<"/api/restaur
   return handle(async () => {
     // Simulates the time a payment provider takes to authorise.
     await new Promise((resolve) => setTimeout(resolve, 300));
-    return buyGiftCard(slug, await request.json());
+    return buyGiftCard(slug, await readJson(request));
   });
 }

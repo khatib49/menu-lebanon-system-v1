@@ -1,5 +1,5 @@
 import { createEntity } from "@/lib/admin";
-import { handle } from "@/lib/api-handler";
+import { handle, readJson } from "@/lib/api-handler";
 import { requireSuper } from "@/lib/auth";
 
 /**
@@ -9,6 +9,6 @@ import { requireSuper } from "@/lib/auth";
 export async function POST(request: Request) {
   return handle(async () => {
     requireSuper(request);
-    return createEntity((await request.json()) as Record<string, unknown>);
+    return createEntity((await readJson(request)) as Record<string, unknown>);
   });
 }

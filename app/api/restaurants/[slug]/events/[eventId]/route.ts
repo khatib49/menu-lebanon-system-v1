@@ -1,4 +1,4 @@
-import { handle } from "@/lib/api-handler";
+import { handle, readJson } from "@/lib/api-handler";
 import { requireOwner } from "@/lib/auth";
 import { deleteEvent, updateEvent } from "@/lib/bookings";
 
@@ -6,7 +6,7 @@ export async function PATCH(request: Request, context: RouteContext<"/api/restau
   const { slug, eventId } = await context.params;
   return handle(async () => {
     requireOwner(request, slug);
-    return updateEvent(slug, eventId, await request.json());
+    return updateEvent(slug, eventId, await readJson(request));
   });
 }
 

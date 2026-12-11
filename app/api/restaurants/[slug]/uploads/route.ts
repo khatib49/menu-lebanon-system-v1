@@ -1,4 +1,4 @@
-import { handle } from "@/lib/api-handler";
+import { handle, readForm } from "@/lib/api-handler";
 import { requireOwner } from "@/lib/auth";
 import { saveMedia } from "@/lib/media";
 import { StoreError } from "@/lib/store";
@@ -8,7 +8,7 @@ export async function POST(request: Request, context: RouteContext<"/api/restaur
   const { slug } = await context.params;
   return handle(async () => {
     requireOwner(request, slug);
-    const file = (await request.formData()).get("file");
+    const file = (await readForm(request)).get("file");
     if (!(file instanceof File)) {
       throw new StoreError("Choose a file to upload");
     }

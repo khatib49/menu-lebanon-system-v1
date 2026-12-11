@@ -1,0 +1,27 @@
+# Render Blueprint: one free web service running the Next.js server.
+# The app keeps its data in memory (lib/store.ts), so it must run as ONE long-lived Node process.
+# On the free plan the service sleeps after 15 minutes without visitors; waking it takes about a minute
+# and starts again from the demo data (orders, edits and uploads made before are gone).
+services:
+  - type: web
+    name: tawla-menu
+    runtime: node
+    plan: free
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      # Signs the sign-in cookies; Render makes a random one once.
+      - key: SESSION_SECRET
+        generateValue: true
+      # You type these in the Render dashboard when you create the Blueprint.
+      - key: SUPER_ADMIN_PASSWORD
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

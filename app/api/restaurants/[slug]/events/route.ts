@@ -1,4 +1,4 @@
-import { handle } from "@/lib/api-handler";
+import { handle, readJson } from "@/lib/api-handler";
 import { requireOwner } from "@/lib/auth";
 import { addEvent, listEvents } from "@/lib/bookings";
 
@@ -13,6 +13,6 @@ export async function POST(request: Request, context: RouteContext<"/api/restaur
   const { slug } = await context.params;
   return handle(async () => {
     requireOwner(request, slug);
-    return addEvent(slug, await request.json());
+    return addEvent(slug, await readJson(request));
   });
 }

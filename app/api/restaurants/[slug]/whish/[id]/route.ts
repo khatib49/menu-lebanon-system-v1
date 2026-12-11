@@ -1,4 +1,4 @@
-import { handle } from "@/lib/api-handler";
+import { handle, readJson } from "@/lib/api-handler";
 import { requireOwner } from "@/lib/auth";
 import { decideWhish } from "@/lib/whish";
 
@@ -7,7 +7,7 @@ export async function POST(request: Request, context: RouteContext<"/api/restaur
   const { slug, id } = await context.params;
   return handle(async () => {
     requireOwner(request, slug);
-    const body = (await request.json()) as { decision?: unknown };
+    const body = (await readJson(request)) as { decision?: unknown };
     return decideWhish(slug, id, body.decision);
   });
 }

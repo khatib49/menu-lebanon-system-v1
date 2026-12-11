@@ -1,4 +1,4 @@
-import { handle } from "@/lib/api-handler";
+import { handle, readJson } from "@/lib/api-handler";
 import { requireOwner } from "@/lib/auth";
 import { addStaff, getStaff } from "@/lib/growth";
 
@@ -15,6 +15,6 @@ export async function POST(request: Request, context: RouteContext<"/api/restaur
   const { slug } = await context.params;
   return handle(async () => {
     requireOwner(request, slug);
-    return addStaff(slug, await request.json());
+    return addStaff(slug, await readJson(request));
   });
 }
