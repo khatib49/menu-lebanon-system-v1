@@ -19,3 +19,25 @@ export async function handle(run: () => unknown | Promise<unknown>): Promise<Res
     return errorResponse(error);
   }
 }
+
+/**
+ * Reads a JSON request body. Only an object or an array is accepted, so a body such as `null`, `1` or `"x"`
+ * answers 400 instead of crashing a handler that reads its fields.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function readJson(request: Request): Promise<any> {
+  const body: unknown = await request.json();
+  if (typeof body !== "object" || body === null) {
+    throw new StoreError("Invalid request body", 400);
+  }
+  return body;
+}
+
+/** Reads a multipart or URL-encoded form; any other body answers 400 instead of 500. */
+export async function readForm(request: Request): Promise<FormData> {
+  try {
+    return await request.formData();
+  } catch {
+    throw new StoreError("Expected a form upload", 400);
+  }
+}

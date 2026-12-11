@@ -341,7 +341,19 @@ export function translate(locale: Locale, key: TranslationKey): string {
   return dictionary[key][locale];
 }
 
-/** Replaces {name} placeholders in a translated string. */
+/** Arabic word for "minutes" that agrees with the number (1 دقيقة, 2 دقيقتين, 3 to 10 دقائق, 11+ دقيقة). */
+export function arabicMinutesWord(count: number): string {
+  const n = Math.abs(Math.round(count));
+  if (n === 2) return "دقيقتين";
+  if (n >= 3 && n <= 10) return "دقائق";
+  return "دقيقة";
+}
+
+/** Replaces {name} placeholders in a translated string. A {minutes} value also fills {arMinutes}. */
 export function fill(text: string, values: Record<string, string | number>): string {
-  return text.replace(/\{(\w+)\}/g, (match, name: string) => (name in values ? String(values[name]) : match));
+  const all: Record<string, string | number> =
+    typeof values.minutes === "number" && !("arMinutes" in values)
+      ? { ...values, arMinutes: arabicMinutesWord(values.minutes) }
+      : values;
+  return text.replace(/\{(\w+)\}/g, (match, name: string) => (name in all ? String(all[name]) : match));
 }

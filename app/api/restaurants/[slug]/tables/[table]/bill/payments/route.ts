@@ -1,4 +1,4 @@
-import { handle } from "@/lib/api-handler";
+import { handle, readJson } from "@/lib/api-handler";
 import { getRestaurant, payBill } from "@/lib/store";
 import { whishProvider } from "@/lib/whish";
 
@@ -9,7 +9,7 @@ export async function POST(
 ) {
   const { slug, table } = await context.params;
   return handle(async () => {
-    const result = payBill(slug, Number(table), await request.json());
+    const result = payBill(slug, Number(table), await readJson(request));
     return result.pending
       ? { ...result, whish: whishProvider.instructions(getRestaurant(slug), result.pending.total, result.pending.reference) }
       : result;

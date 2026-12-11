@@ -36,14 +36,21 @@ export function Button({ variant = "primary", loading, className, children, disa
   );
 }
 
-export function LanguageToggle({ className }: { className?: string }) {
+/**
+ * `onDark`: for photo or coloured headers. Kept as its own set of classes because `cn` only joins
+ * strings, so passing a second background through `className` would clash with the default one.
+ */
+export function LanguageToggle({ className, onDark = false }: { className?: string; onDark?: boolean }) {
   const { t, toggleLocale } = useLocale();
   return (
     <button
       type="button"
       onClick={toggleLocale}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border border-sand bg-white/80 px-3 py-1.5 text-xs font-medium hover:bg-white",
+        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium",
+        onDark
+          ? "border-white/30 bg-black/30 text-white backdrop-blur-sm hover:bg-black/40"
+          : "border-sand bg-white/80 hover:bg-white",
         className,
       )}
     >

@@ -83,7 +83,7 @@ function LinkMenu({ entity }: { entity: PublicEntity }) {
             <Link href="/discover" className="text-white/90" aria-label="Tawla">
               <Logo />
             </Link>
-            <LanguageToggle className="border-white/30 bg-black/20 text-white hover:bg-black/30" />
+            <LanguageToggle onDark />
           </div>
           <div className="mt-6 flex items-center gap-3">
             {entity.brand.logo ? (

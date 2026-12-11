@@ -1,4 +1,4 @@
-import { handle } from "@/lib/api-handler";
+import { handle, readJson } from "@/lib/api-handler";
 import { requireOwner } from "@/lib/auth";
 import { updateBrand } from "@/lib/catalog";
 
@@ -7,6 +7,6 @@ export async function PUT(request: Request, context: RouteContext<"/api/restaura
   const { slug } = await context.params;
   return handle(async () => {
     requireOwner(request, slug);
-    return updateBrand(slug, await request.json());
+    return updateBrand(slug, await readJson(request));
   });
 }

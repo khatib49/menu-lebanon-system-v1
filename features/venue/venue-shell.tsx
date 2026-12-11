@@ -43,7 +43,7 @@ export function VenueShell({
           <Link href="/discover" className="text-white/90">
             <Logo />
           </Link>
-          <LanguageToggle className="border-white/30 bg-black/20 text-white hover:bg-black/30" />
+          <LanguageToggle onDark />
         </div>
         <div className="relative mt-5 flex items-center gap-3">
           {entity?.brand.logo ? (

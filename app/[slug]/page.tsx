@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { LinkMenuScreen } from "@/features/link-menu/link-menu-screen";
 import { getPlatform, publicEntity } from "@/lib/store";
@@ -12,6 +13,8 @@ function findEntity(slug: string): PublicEntity | null {
 
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const { slug } = await params;
+  // The plan check reads the current time, so it has to run per request (Cache Components).
+  await io();
   const entity = findEntity(slug);
   if (!entity) {
     notFound();
@@ -41,6 +44,7 @@ export default function LinkMenuPage({ params }: PageProps<"/[slug]">) {
 
 async function LinkMenu({ params }: { params: PageProps<"/[slug]">["params"] }) {
   const { slug } = await params;
+  await io();
   const entity = findEntity(slug);
   if (!entity) {
     notFound();

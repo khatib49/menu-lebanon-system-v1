@@ -31,7 +31,7 @@ export const ideasDictionary = {
   addAllToOrder: { ar: "زيد الكل على طلبي", en: "Add all to my order" },
   // Taste and dish details
   becauseYouLiked: { ar: "لأنك حبّيت {dish}", en: "Because you liked {dish}" },
-  aboutMinutes: { ar: "حوالي {minutes} دقيقة", en: "About {minutes} min" },
+  aboutMinutes: { ar: "حوالي {minutes} {arMinutes}", en: "About {minutes} min" },
   comboIncludes: { ar: "بتضم", en: "Includes" },
   chefStory: { ar: "حكاية الطبق", en: "The story" },
   dishVideo: { ar: "فيديو الطبق", en: "Dish video" },
@@ -56,7 +56,7 @@ export const ideasDictionary = {
   scanHint: { ar: "وجّه الكاميرا على الباركود", en: "Point the camera at the barcode" },
   cameraBlocked: { ar: "ما قدرنا نفتح الكاميرا. اكتب الرقم بالبحث.", en: "Could not open the camera. Type the number in the search." },
   // Wait time
-  readyInMinutes: { ar: "جاهز بعد حوالي {minutes} دقيقة", en: "Ready in about {minutes} min" },
+  readyInMinutes: { ar: "جاهز بعد حوالي {minutes} {arMinutes}", en: "Ready in about {minutes} min" },
   almostReady: { ar: "صار جاهز تقريبا", en: "Almost ready" },
   waitTime: { ar: "وقت الانتظار", en: "Wait time" },
   coalComing: { ar: "الفحم جايي", en: "Coal is coming" },

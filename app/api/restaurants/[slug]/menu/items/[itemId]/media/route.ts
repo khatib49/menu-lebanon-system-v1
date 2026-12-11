@@ -1,4 +1,4 @@
-import { handle } from "@/lib/api-handler";
+import { handle, readForm } from "@/lib/api-handler";
 import { requireOwner } from "@/lib/auth";
 import { saveMedia, type MediaKind } from "@/lib/media";
 import { requireFeature, setItemMedia, StoreError } from "@/lib/store";
@@ -17,7 +17,7 @@ export async function POST(request: Request, context: RouteContext<"/api/restaur
   const { slug, itemId } = await context.params;
   return handle(async () => {
     requireOwner(request, slug);
-    const form = await request.formData();
+    const form = await readForm(request);
     const kind = readKind(form.get("kind"));
     if (kind !== "photo") {
       requireFeature(slug, "menu_3d");
