@@ -10,6 +10,7 @@ import type { FeatureKey, GrowthData, LocalizedText, Promotion, PromotionSuggest
 import { useDashboard } from "./dashboard-shell";
 import { BilingualInput, Dialog, ErrorNote, Field, ImageField, Switch, inputClass } from "./form-kit";
 import { MenuLinkCard } from "./menu-link-card";
+import { TakeawaySettingsCard } from "./takeaway-settings";
 
 const dayKeys = ["daySun", "dayMon", "dayTue", "dayWed", "dayThu", "dayFri", "daySat"] as const;
 
@@ -48,6 +49,7 @@ export function GrowthScreen() {
       {growth ? (
         <>
           <MenuLinkCard />
+          <TakeawaySettingsCard />
           {has("promotions") ? <Promotions growth={growth} onChange={load} /> : <Locked title={t("promotionsTitle")} />}
           <VenueServices />
           <div className="grid gap-4 lg:grid-cols-2">
@@ -370,6 +372,8 @@ function VenueServices() {
         body: {
           options: {
             ...options,
+            // Saved by its own card (and the pause switch on the orders board), so this form never overwrites it.
+            takeaway: undefined,
             whatsapp: options.whatsapp ?? "",
             googleReviewUrl: options.googleReviewUrl ?? "",
             whish: options.whish?.number.trim() ? options.whish : "",

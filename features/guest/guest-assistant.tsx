@@ -91,11 +91,13 @@ export function GuestAssistant({ raised }: { raised: boolean }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`fixed end-4 z-20 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-3 text-sm font-semibold text-white shadow-lg transition-all ${raised ? "bottom-24" : "bottom-5"}`}
-        style={{ insetInlineEnd: "max(1rem, calc((100vw - 28rem) / 2 + 1rem))" }}
+        aria-label={t("askWaiter")}
+        title={t("askWaiter")}
+        // A small round button on the start side: the prices and "+" buttons sit on the end side, so it never covers them.
+        className={`fixed start-4 z-20 grid size-12 place-items-center rounded-full bg-ink text-white shadow-lg transition-all ${raised ? "bottom-24" : "bottom-5"}`}
+        style={{ insetInlineStart: "max(1rem, calc((100vw - 28rem) / 2 + 1rem))" }}
       >
-        <Sparkles className="size-4 text-gold" />
-        {t("askWaiter")}
+        <Sparkles className="size-5 text-gold" />
       </button>
 
       {open ? (

@@ -201,6 +201,26 @@ export type VenueOptions = {
   whish?: WhishAccount;
   /** "While you wait" mini games on the menu and order pages. */
   games: GameSettings;
+  /** How takeaway works here; missing = the defaults in lib/takeaway-rules.ts. */
+  takeaway?: TakeawaySettings;
+};
+
+/** The owner's takeaway rules. Times are Beirut time. */
+export type TakeawaySettings = {
+  /** Minutes the kitchen needs: the earliest pick-up time is now plus this. */
+  prepMinutes: number;
+  /** Minutes between the pick-up times guests can choose. */
+  slotMinutes: 15 | 30;
+  /** Takeaway hours ("HH:MM"); missing = any time. */
+  hours?: { from: string; to: string };
+  /** Stopped for now (a rush, out of stock): guests can still read the menu and dine in. */
+  paused: boolean;
+  /** Smallest takeaway order, in USD. */
+  minOrder?: number;
+  /** Where and how to collect, shown to the guest ("Side door on Armenia Street"). */
+  instructions?: string;
+  /** Guests can ask for the order to be brought out to their car. */
+  curbside: boolean;
 };
 
 /** The business's Whish account, shown to guests who pay with Whish. */
@@ -275,6 +295,10 @@ export type PickupInfo = {
   code: string;
   /** Pick-up time asked for (ISO); none = as soon as possible. */
   at?: string;
+  /** Bring it to the car: how to spot it ("White Kia, 123456"). */
+  car?: string;
+  /** When the guest said they are outside, waiting in the car. */
+  arrivedAt?: string;
 };
 
 /** Paid at the counter in cash, or sent by hand with Whish and confirmed by the owner. */

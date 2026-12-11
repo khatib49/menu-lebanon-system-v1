@@ -1,7 +1,8 @@
 import { normalizePhone } from "./rewards";
 import { notifyBackInStock } from "./shop";
 import { getRestaurant, getStore, newId, requireFeature, roundMoney, StoreError } from "./store";
-import type { Allergen, Brand, BrandFont, LocalizedText, MenuCategory, MenuItem, Restaurant, VenueOptions } from "./types";
+import type { Allergen, Brand, BrandFont, LocalizedText, MenuCategory, MenuItem, Restaurant, TakeawaySettings, VenueOptions } from "./types";
+import { isClockTime, takeawaySettings } from "./takeaway-rules";
 
 /**
  * What a business owner edits: the business details, the look of the guest menu (brand), the
@@ -24,6 +25,62 @@ function readHttpsUrl(value: unknown, field: string): string | undefined {
 }
 
 /** Owner switches for the extra services; checked on a copy so a bad field changes nothing. */
+/** The owner's takeaway rules. Every field is optional; null or "" clears an optional one. */
+function readTakeaway(options: VenueOptions, value: unknown): TakeawaySettings {
+  const raw = (value ?? {}) as Record<string, unknown>;
+  const settings = takeawaySettings(options);
+  if (raw.prepMinutes !== undefined) {
+    const minutes = Number(raw.prepMinutes);
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 120) {
+      throw new StoreError("Preparation time must be 5 to 120 minutes");
+    }
+    settings.prepMinutes = minutes;
+  }
+  if (raw.slotMinutes !== undefined) {
+    if (raw.slotMinutes !== 15 && raw.slotMinutes !== 30) {
+      throw new StoreError("Pick-up times are every 15 or 30 minutes");
+    }
+    settings.slotMinutes = raw.slotMinutes;
+  }
+  if (raw.hours !== undefined) {
+    if (raw.hours === null || raw.hours === "") {
+      delete settings.hours;
+    } else {
+      const hours = raw.hours as Record<string, unknown>;
+      if (!isClockTime(hours.from) || !isClockTime(hours.to) || hours.from === hours.to) {
+        throw new StoreError("Takeaway hours must look like 11:00 to 23:00");
+      }
+      settings.hours = { from: hours.from, to: hours.to };
+    }
+  }
+  if (raw.minOrder !== undefined) {
+    if (raw.minOrder === null || raw.minOrder === "" || raw.minOrder === 0) {
+      delete settings.minOrder;
+    } else {
+      const amount = Number(raw.minOrder);
+      if (!Number.isFinite(amount) || amount < 0 || amount > 1000) {
+        throw new StoreError("Minimum order must be between $0 and $1,000");
+      }
+      settings.minOrder = Math.round(amount * 100) / 100;
+    }
+  }
+  if (raw.instructions !== undefined) {
+    const text = typeof raw.instructions === "string" ? raw.instructions.trim().slice(0, 200) : "";
+    if (text) {
+      settings.instructions = text;
+    } else {
+      delete settings.instructions;
+    }
+  }
+  if (raw.paused !== undefined) {
+    settings.paused = Boolean(raw.paused);
+  }
+  if (raw.curbside !== undefined) {
+    settings.curbside = Boolean(raw.curbside);
+  }
+  return settings;
+}
+
 function readOptions(entity: Restaurant, value: unknown): VenueOptions {
   const raw = (value ?? {}) as Record<string, unknown>;
   const options: VenueOptions = structuredClone(entity.options);
@@ -58,6 +115,9 @@ function readOptions(entity: Restaurant, value: unknown): VenueOptions {
       const name = typeof whish.name === "string" ? whish.name.trim().slice(0, 60) || undefined : undefined;
       options.whish = { number, name, qr: readMediaUrl(whish.qr) };
     }
+  }
+  if (raw.takeaway !== undefined) {
+    options.takeaway = readTakeaway(options, raw.takeaway);
   }
   if (raw.games !== undefined) {
     const games = (raw.games ?? {}) as Record<string, unknown>;

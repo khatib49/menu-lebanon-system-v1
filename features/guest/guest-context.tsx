@@ -41,7 +41,7 @@ type GuestContextValue = {
 
 const GuestContext = createContext<GuestContextValue | null>(null);
 
-const cartLineKey = (line: Pick<CartLine, "itemId" | "optionIds" | "note">): string =>
+export const cartLineKey = (line: Pick<CartLine, "itemId" | "optionIds" | "note">): string =>
   `${line.itemId}|${[...line.optionIds].sort().join(",")}|${line.note ?? ""}`;
 
 /** Puts dishes chosen elsewhere (the public menu link) in a table's cart, before opening its menu. */

@@ -147,6 +147,17 @@ share it from **Growth** or **Tables & QR**. Words such as `admin`, `dashboard` 
 
 The orders board tags each order **Dine-in** or **Takeaway** and shows "via link" for orders from the menu link.
 
+**Takeaway your way.** Takeaway guests get the same dish options as at the table: size, spice level, extras
+and a note for the kitchen. Dishes that need a choice open their options instead of being added blindly. In
+**Growth → Takeaway** the owner sets:
+- the kitchen time (the earliest pick-up time is now plus this) and pick-up times every 15 or 30 minutes;
+- takeaway hours (Beirut time, can run past midnight), and a minimum order;
+- pick-up instructions shown to the guest, and car pick-up: the guest describes their car and taps
+  **I'm outside**, and the order lights up on the board.
+
+**Pause takeaway** on the orders board stops new takeaway orders during a rush in one tap. A greyed-out
+order button always says what's missing ("Add your phone number", "Add $5 more").
+
 **Whish or cash, confirmed by hand.** In **Growth → Services**, the owner adds the Whish number (and optionally a
 name and a QR image). Then:
 1. The guest sees the number, the amount and a reference code, sends the money in their Whish app and taps **I've sent it**.
@@ -169,7 +180,7 @@ it can claim one loyalty stamp per order.
 
 ## Tests
 
-The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games) drive a running server through ordering, the kitchen, every way to pay,
+The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules) drive a running server through ordering, the kitchen, every way to pay,
 reward codes, table service, uploads, the AI endpoints and every page. Data is kept in memory, so test a fresh server:
 
 ```bash

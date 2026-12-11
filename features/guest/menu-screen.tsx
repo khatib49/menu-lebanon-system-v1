@@ -3,7 +3,7 @@
 import { createContext, use, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Box, CheckCircle2, ChevronLeft, ChevronRight, CloudOff, Flame, Heart, List, Minus, Plus, Search, ShoppingBag, Sparkles, Users, X } from "lucide-react";
+import { Box, CheckCircle2, ChevronLeft, ChevronRight, CloudOff, Flame, Heart, List, Search, ShoppingBag, SlidersHorizontal, Sparkles, Users, X } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { DishPhoto, PhotoCredit } from "@/components/dish-photo";
 import { DishModel } from "@/components/model-viewer";
@@ -33,6 +33,7 @@ import { GuestAssistant, SuggestedItems } from "./guest-assistant";
 import { useGuest } from "./guest-context";
 import { DishViewer } from "./dish-viewer";
 import { QuickAddButton } from "./quick-add";
+import { ItemChoices, QuantityStepper } from "./item-choices";
 import { RewardsOfferPopup } from "./rewards";
 import { CallWaiterButton } from "./service";
 
@@ -154,6 +155,9 @@ export function MenuScreen() {
     .map((category) => ({ category, items: visible.filter((item) => item.categoryId === category.id) }))
     .filter((entry) => entry.items.length > 0);
   const hasBarcodes = restaurant.items.some((item) => item.barcode);
+  // Allergy filters fold into one button so the dishes start on the first screen.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const showFilters = filtersOpen || avoid.length > 0;
 
   return (
     <MenuFrame>
@@ -176,9 +180,21 @@ export function MenuScreen() {
           ) : hasBarcodes ? (
             <BarcodeScanButton onCode={setQuery} />
           ) : null}
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(!filtersOpen)}
+            aria-expanded={showFilters}
+            aria-label={t("allergyFilters")}
+            className={cn("relative -me-2 grid size-10 shrink-0 place-items-center rounded-xl", showFilters ? "bg-cedar-soft text-cedar" : "text-muted hover:bg-sand")}
+          >
+            <SlidersHorizontal className="size-4" />
+            {avoid.length ? (
+              <span className="absolute -end-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-cedar text-[10px] font-bold text-white">{avoid.length}</span>
+            ) : null}
+          </button>
         </label>
       </div>
-      <AllergenChips avoid={avoid} toggle={toggle} hidden={restaurant.items.length - visible.length} />
+      {showFilters ? <AllergenChips avoid={avoid} toggle={toggle} hidden={restaurant.items.length - visible.length} /> : null}
 
       {normalizedQuery ? (
         <section className="space-y-3 px-4 pt-5">
@@ -189,10 +205,6 @@ export function MenuScreen() {
         </section>
       ) : (
         <>
-          <div className="px-4 pt-4">
-            <SurpriseButton avoid={avoid} />
-          </div>
-
           {picks ? (
             <section className="pt-6">
               <SectionTitle icon={<Sparkles className="size-5 text-gold" />} title={fill(t("becauseYouLiked"), { dish: pick(picks.because.name) })} />
@@ -205,7 +217,7 @@ export function MenuScreen() {
           ) : null}
 
           {offers.length > 0 ? (
-            <section className="pt-6">
+            <section className="pt-4">
               <SectionTitle icon={<Flame className="size-5 text-terracotta" />} title={t("hotOffers")} />
               <div className="snap-row flex gap-3 overflow-x-auto px-4 pb-2 scroll-ps-4">
                 {offers.map((item) => (
@@ -231,6 +243,10 @@ export function MenuScreen() {
               ))}
             </div>
           </section>
+
+          <div className="px-4 pt-6">
+            <SurpriseButton avoid={avoid} />
+          </div>
 
           {loved.length > 0 ? (
             <section className="pt-7">
@@ -610,69 +626,15 @@ function Dish3dCard({ item }: { item: MenuItem }) {
   );
 }
 
-function QuantityStepper({ value, onChange, min = 1 }: { value: number; onChange: (value: number) => void; min?: number }) {
-  return (
-    <div className="inline-flex items-center gap-3 rounded-full border border-sand bg-white p-1" dir="ltr">
-      <button
-        type="button"
-        onClick={() => onChange(Math.max(min, value - 1))}
-        className="grid size-8 place-items-center rounded-full hover:bg-sand"
-        aria-label="-"
-      >
-        <Minus className="size-4" />
-      </button>
-      <span className="w-5 text-center font-semibold tabular-nums">{value}</span>
-      <button
-        type="button"
-        onClick={() => onChange(value + 1)}
-        className="grid size-8 place-items-center rounded-full hover:bg-sand"
-        aria-label="+"
-      >
-        <Plus className="size-4" />
-      </button>
-    </div>
-  );
-}
-
 function ItemSheet({ item, onClose, onView3d }: { item: MenuItem; onClose: () => void; onView3d: () => void }) {
   const { t, pick } = useLocale();
   const { restaurant, addToCart, has, slug, preview } = useGuest();
-  const groups = item.modifierGroups ?? [];
-
   // Photo tests count who saw which photo.
   useEffect(() => {
     if (item.photoB && !preview) {
       void api(`/api/restaurants/${slug}/ab`, { method: "POST", body: { itemId: item.id, variant: abVariant(item.id), event: "view" } }).catch(() => undefined);
     }
   }, [item.id, item.photoB, preview, slug]);
-  const [quantity, setQuantity] = useState(1);
-  const [note, setNote] = useState("");
-  const [selected, setSelected] = useState<string[]>(() =>
-    groups.filter((group) => group.required && !group.multiple).map((group) => group.options[0].id),
-  );
-
-  const toggleOption = (groupId: string, optionId: string) => {
-    const group = groups.find((candidate) => candidate.id === groupId)!;
-    setSelected((current) => {
-      if (group.multiple) {
-        return current.includes(optionId) ? current.filter((id) => id !== optionId) : [...current, optionId];
-      }
-      const groupOptionIds = group.options.map((option) => option.id);
-      return [...current.filter((id) => !groupOptionIds.includes(id)), optionId];
-    });
-  };
-
-  const unitPrice =
-    basePrice(item) +
-    groups
-      .flatMap((group) => group.options)
-      .filter((option) => selected.includes(option.id))
-      .reduce((sum, option) => sum + option.priceDelta, 0);
-
-  const missingRequired = groups.some(
-    (group) => group.required && !group.options.some((option) => selected.includes(option.id)),
-  );
-
   return (
     <Sheet onClose={onClose}>
       {item.photo ? (
@@ -717,64 +679,16 @@ function ItemSheet({ item, onClose, onView3d }: { item: MenuItem; onClose: () =>
 
       {item.available ? (
       <>
-      {groups.map((group) => (
-        <fieldset key={group.id} className="mt-5">
-          <legend className="mb-2 flex w-full items-center justify-between text-sm font-semibold">
-            {pick(group.name)}
-            <span className="text-xs font-normal text-muted">{group.required ? t("required") : t("optional")}</span>
-          </legend>
-          <div className="space-y-2">
-            {group.options.map((option) => (
-              <label
-                key={option.id}
-                className="flex cursor-pointer items-center gap-3 rounded-2xl border border-sand bg-white px-4 py-3"
-              >
-                <input
-                  type={group.multiple ? "checkbox" : "radio"}
-                  name={group.id}
-                  checked={selected.includes(option.id)}
-                  onChange={() => toggleOption(group.id, option.id)}
-                  className="size-4 accent-cedar"
-                />
-                <span className="flex-1 text-sm">{pick(option.name)}</span>
-                {option.priceDelta > 0 ? (
-                  <span className="text-xs text-muted" dir="ltr">
-                    +${option.priceDelta.toFixed(2)}
-                  </span>
-                ) : null}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      ))}
-
       {has("ordering") ? (
       <>
-      <label className="mt-5 block text-sm font-semibold">
-        {t("note")}
-        <input
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder={t("notePlaceholder")}
-          maxLength={200}
-          className="mt-2 w-full rounded-2xl border border-sand bg-white px-4 py-3 text-sm font-normal outline-none focus:border-cedar"
-        />
-      </label>
-
-      <div className="mt-6 flex items-center gap-3">
-        <QuantityStepper value={quantity} onChange={setQuantity} />
-        <Button
-          className="flex-1"
-          disabled={missingRequired}
-          onClick={() => {
-            addToCart({ itemId: item.id, quantity, optionIds: selected, note: note.trim() || undefined, unitPrice });
-            onClose();
-          }}
-        >
-          {t("addToOrder")}
-          <Money value={unitPrice * quantity} showLbp={false} rate={restaurant.lbpRate} />
-        </Button>
-      </div>
+      <ItemChoices
+        item={item}
+        rate={restaurant.lbpRate}
+        onAdd={(line) => {
+          addToCart(line);
+          onClose();
+        }}
+      />
       </>
       ) : (
         <p className="mt-5 rounded-2xl bg-white p-4 text-center text-sm text-muted">{t("askStaffToOrder")}</p>

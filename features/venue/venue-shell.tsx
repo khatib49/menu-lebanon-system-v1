@@ -82,13 +82,33 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 export const fieldClass = "w-full rounded-2xl border border-sand bg-white px-4 py-3 text-sm font-normal outline-none focus:border-cedar";
 
 /** A submit button with the request's error under it. */
-export function SubmitRow({ busy, disabled, label, error, onClick }: { busy: boolean; disabled?: boolean; label: string; error: string | null; onClick: () => void }) {
+export function SubmitRow({
+  busy,
+  disabled,
+  label,
+  error,
+  hint,
+  onClick,
+}: {
+  busy: boolean;
+  disabled?: boolean;
+  label: string;
+  error: string | null;
+  /** Why the button is greyed out, shown under it. */
+  hint?: string | null;
+  onClick: () => void;
+}) {
   return (
     <>
       {error ? <p className="rounded-xl bg-terracotta-soft p-3 text-sm text-terracotta">{error}</p> : null}
       <Button className="w-full py-3.5" loading={busy} disabled={disabled} onClick={onClick}>
         {label}
       </Button>
+      {disabled && hint ? (
+        <p role="status" className="text-center text-xs font-medium text-muted">
+          {hint}
+        </p>
+      ) : null}
     </>
   );
 }

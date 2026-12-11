@@ -14,6 +14,7 @@ import {
   type Store,
 } from "./store";
 import type { Locale, MenuItem, Order, PrescriptionRequest, StockAlert } from "./types";
+import { earliestPickup, missingForMinimum, takeawaySettings, takeawayStatus, withinHours } from "./takeaway-rules";
 
 /*
  * Shop services: order ahead and pick up at the counter, prescription photos for pharmacies
@@ -53,6 +54,8 @@ export type PickupInput = {
   payWith?: unknown;
   /** Placed from the public menu link. */
   fromLink?: unknown;
+  /** Bring it to the car: how to spot it. Only where the business offers it. */
+  car?: unknown;
 };
 
 /** A pick-up order: the kitchen sees it as "Pick-up" and it is paid at the counter. */
@@ -67,13 +70,38 @@ export function placePickupOrder(slug: string, input: PickupInput): Order {
   if (!Array.isArray(input.lines) || input.lines.length === 0) {
     throw new StoreError("The order is empty");
   }
+  const rules = takeawaySettings(restaurant.options);
+  const nowDate = new Date();
+  const status = takeawayStatus(rules, nowDate);
+  if (status === "paused") {
+    throw new StoreError("Takeaway is paused right now. Please try again a bit later.", 409);
+  }
   let at: string | undefined;
   if (input.at) {
     const time = new Date(String(input.at));
-    if (Number.isNaN(time.getTime()) || time.getTime() < Date.now() - 5 * 60 * 1000 || time.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
+    if (Number.isNaN(time.getTime()) || time.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
       throw new StoreError("Choose a pick-up time in the next 24 hours");
     }
+    // A little slack for a guest who took a few minutes to fill the form.
+    if (time.getTime() < earliestPickup(rules, nowDate).getTime() - 10 * 60 * 1000) {
+      throw new StoreError(`The kitchen needs ${rules.prepMinutes} minutes. Choose a later time.`);
+    }
+    if (!withinHours(rules, time)) {
+      throw new StoreError("Choose a time within the takeaway hours");
+    }
     at = time.toISOString();
+  } else if (status === "closed") {
+    throw new StoreError("Takeaway is closed now. Choose a pick-up time within the takeaway hours.");
+  }
+  let car: string | undefined;
+  if (input.car !== undefined && input.car !== null && input.car !== "") {
+    if (!rules.curbside) {
+      throw new StoreError("This business does not bring orders to the car");
+    }
+    car = typeof input.car === "string" ? input.car.trim().slice(0, 60) : "";
+    if (car.length < 2) {
+      throw new StoreError("Describe your car so we can find you");
+    }
   }
   const payWith = input.payWith === undefined || input.payWith === "cash" ? "cash" : input.payWith === "whish" ? "whish" : null;
   if (!payWith) {
@@ -87,6 +115,11 @@ export function placePickupOrder(slug: string, input: PickupInput): Order {
   limitPerPhone(recent, phone, 5);
 
   const lines = buildOrderLines(restaurant, input.lines);
+  const total = roundMoney(lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0));
+  const missing = missingForMinimum(rules, total);
+  if (missing > 0) {
+    throw new StoreError(`The minimum takeaway order is $${rules.minOrder!.toFixed(2)}`);
+  }
   const now = new Date().toISOString();
   const order: Order = {
     id: newId("ord"),
@@ -94,11 +127,11 @@ export function placePickupOrder(slug: string, input: PickupInput): Order {
     table: 0,
     status: "new",
     lines,
-    total: roundMoney(lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0)),
+    total,
     createdAt: now,
     updatedAt: now,
-    etaMinutes: estimateMinutes(store, restaurant, lines),
-    pickup: { name, phone, code: randomCode(4), at },
+    etaMinutes: Math.max(estimateMinutes(store, restaurant, lines), rules.prepMinutes),
+    pickup: { name, phone, code: randomCode(4), at, car },
     payment: { method: payWith, status: "unpaid", reference: "" },
     fromLink: input.fromLink === true ? true : undefined,
   };
@@ -114,6 +147,20 @@ export function getPickupOrder(slug: string, orderId: string): Order {
   if (!order) {
     throw new StoreError("Order not found", 404);
   }
+  return order;
+}
+
+/** The guest is outside in their car: the board flags the order so someone brings it out. */
+export function markPickupArrived(slug: string, orderId: string): Order {
+  const order = getPickupOrder(slug, orderId);
+  if (!order.pickup!.car) {
+    throw new StoreError("This order is collected at the counter");
+  }
+  if (order.status === "served" || order.status === "cancelled") {
+    throw new StoreError("This order is already closed");
+  }
+  order.pickup!.arrivedAt ??= new Date().toISOString();
+  order.updatedAt = new Date().toISOString();
   return order;
 }
 

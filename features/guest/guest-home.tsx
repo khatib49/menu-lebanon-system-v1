@@ -89,7 +89,8 @@ export function GuestHome() {
           <span className="flex-1 font-semibold">{t("browse")} {pick(words.menu)}</span>
         </Link>
 
-        {has("payments") ? (
+        {/* With an open bill, the bill card above is the way to pay: no second button for the same thing. */}
+        {has("payments") && !openBill ? (
           <Link
             href={`${basePath}/pay`}
             className="flex items-center gap-4 rounded-3xl border border-sand bg-white p-4 shadow-sm"

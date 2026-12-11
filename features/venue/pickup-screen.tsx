@@ -2,16 +2,19 @@
 
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Gamepad2, ShoppingBag, Store } from "lucide-react";
+import { Car, Gamepad2, Info, ShoppingBag, Store, X } from "lucide-react";
+import { takeawaySettings, takeawayStatus } from "@/lib/takeaway-rules";
 import { useLocale } from "@/components/locale-provider";
-import { DishPhoto } from "@/components/dish-photo";
 import { Button, Card, Money, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { fill } from "@/lib/i18n";
-import { basePrice, defaultOptionIds, unitPriceFor } from "@/lib/menu";
 import type { MenuItem, Order, PublicEntity, WhishInstructions } from "@/lib/types";
 import { SubmitRow, VenueShell } from "./venue-shell";
-import { TakeawayFields, placeTakeaway, takeawayReady, useTakeawayForm } from "./takeaway";
+import { TakeawayFields, placeTakeaway, takeawayBlocker, useTakeawayForm } from "./takeaway";
+import { useTakeawayCart } from "./takeaway-cart";
+import { BasketLines, TakeawayDishRow } from "./takeaway-menu";
+import { DishSheet } from "@/features/guest/item-choices";
+import { Sheet } from "@/features/guest/menu-extras";
 import { WhishPanel, type WhishState } from "./whish-panel";
 
 /** Order ahead and pick up at the counter; then follow the order until it is ready. */
@@ -37,25 +40,21 @@ export function PickupScreen({ params, searchParams }: { params: Promise<{ slug:
 
 function PickupOrder({ entity, onPlaced }: { entity: PublicEntity; onPlaced: (orderId: string) => void }) {
   const { t, pick } = useLocale();
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const cart = useTakeawayCart(entity.slug, entity.items);
+  const [openItem, setOpenItem] = useState<MenuItem | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   const [form, setForm] = useTakeawayForm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const items = entity.items.filter((item) => item.available);
-  const chosen = items.filter((item) => (quantities[item.id] ?? 0) > 0);
-  const total = chosen.reduce((sum, item) => sum + unitPriceFor(item, defaultOptionIds(item)) * quantities[item.id], 0);
-  const change = (item: MenuItem, delta: number) => setQuantities({ ...quantities, [item.id]: Math.max(0, (quantities[item.id] ?? 0) + delta) });
+  const blocker = takeawayBlocker(entity, form, cart.total, t);
 
   const place = async () => {
     setBusy(true);
     setError(null);
     try {
-      const { order } = await placeTakeaway(
-        entity,
-        chosen.map((item) => ({ itemId: item.id, quantity: quantities[item.id], optionIds: defaultOptionIds(item) })),
-        form,
-        { label: t("pickupOrder") },
-      );
+      const { order } = await placeTakeaway(entity, cart.orderLines(), form, { label: t("pickupOrder") });
+      cart.clear();
       window.history.replaceState(null, "", `?order=${order.id}`);
       onPlaced(order.id);
     } catch (caught) {
@@ -68,54 +67,70 @@ function PickupOrder({ entity, onPlaced }: { entity: PublicEntity; onPlaced: (or
   return (
     <>
       <p className="text-sm text-muted">{t("pickupIntro")}</p>
+      <TakeawayNotice entity={entity} />
       {entity.categories.map((category) => {
         const inCategory = items.filter((item) => item.categoryId === category.id);
         return inCategory.length ? (
           <section key={category.id} className="space-y-2">
             <h2 className="px-1 font-display text-lg font-bold">{pick(category.name)}</h2>
-            {inCategory.map((item) => {
-              const quantity = quantities[item.id] ?? 0;
-              return (
-                <div key={item.id} className={cn("flex items-center gap-3 rounded-3xl border bg-white p-2.5", quantity ? "border-cedar" : "border-sand")}>
-                  <DishPhoto item={item} emojiClassName="text-3xl" className="size-14 shrink-0 rounded-2xl" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{pick(item.name)}</p>
-                    <Money value={basePrice(item)} showLbp={false} className={cn("text-sm", basePrice(item) < item.price && "text-terracotta")} />
-                  </div>
-                  <div className="flex items-center gap-2" dir="ltr">
-                    {quantity ? (
-                      <>
-                        <button type="button" aria-label={`- ${pick(item.name)}`} onClick={() => change(item, -1)} className="grid size-8 place-items-center rounded-full border border-sand">
-                          −
-                        </button>
-                        <span className="w-4 text-center text-sm font-bold">{quantity}</span>
-                      </>
-                    ) : null}
-                    <button type="button" aria-label={`+ ${pick(item.name)}`} onClick={() => change(item, 1)} className="grid size-8 place-items-center rounded-full bg-cedar text-white">
-                      +
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+            {inCategory.map((item) => (
+              <TakeawayDishRow key={item.id} item={item} rate={entity.lbpRate} cart={cart} canOrder onOpen={() => setOpenItem(item)} />
+            ))}
           </section>
         ) : null;
       })}
 
-      {chosen.length ? (
-        <Card className="sticky bottom-3 space-y-3 shadow-lg">
-          <div className="flex items-center justify-between font-bold">
-            <span className="flex items-center gap-2">
-              <ShoppingBag className="size-5" />
-              {t("total")}
-            </span>
-            <Money value={total} rate={entity.lbpRate} className="items-end" />
+      {cart.count ? <div className="h-16" /> : null}
+      {cart.count ? (
+        <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md p-4">
+          <button type="button" onClick={() => setReviewing(true)} className="flex w-full items-center gap-3 rounded-2xl bg-cedar px-5 py-4 text-white shadow-lg">
+            <span className="grid size-7 place-items-center rounded-full bg-white/20 text-sm font-bold">{cart.count}</span>
+            <span className="flex-1 text-start font-semibold">{t("reviewOrder")}</span>
+            <Money value={cart.total} className="font-bold" showLbp={false} />
+          </button>
+        </div>
+      ) : null}
+
+      {openItem ? <DishSheet item={openItem} rate={entity.lbpRate} onClose={() => setOpenItem(null)} onAdd={cart.add} /> : null}
+
+      {reviewing && cart.count ? (
+        <Sheet onClose={() => setReviewing(false)} label={t("yourOrder")}>
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="flex items-center gap-2 text-xl font-bold">
+              <ShoppingBag className="size-5 text-cedar" />
+              {t("yourOrder")}
+            </h3>
+            <button type="button" onClick={() => setReviewing(false)} aria-label={t("close")} className="grid size-10 place-items-center rounded-full hover:bg-sand">
+              <X className="size-5" />
+            </button>
+          </div>
+          <BasketLines cart={cart} items={entity.items} />
+          <div className="my-4 flex items-center justify-between border-t border-sand pt-3 font-bold">
+            <span>{t("total")}</span>
+            <Money value={cart.total} rate={entity.lbpRate} className="items-end" />
           </div>
           <TakeawayFields entity={entity} form={form} onChange={setForm} />
-          <SubmitRow busy={busy} disabled={!takeawayReady(form)} label={t("placePickupOrder")} error={error} onClick={place} />
-        </Card>
+          <div className="mt-4">
+            <SubmitRow busy={busy} disabled={Boolean(blocker)} hint={blocker} label={t("placePickupOrder")} error={error} onClick={place} />
+          </div>
+        </Sheet>
       ) : null}
     </>
+  );
+}
+
+/** Paused or outside the takeaway hours: said up front, before the guest fills a basket. */
+function TakeawayNotice({ entity }: { entity: PublicEntity }) {
+  const { t } = useLocale();
+  const rules = takeawaySettings(entity.options);
+  const status = takeawayStatus(rules, new Date());
+  if (status === "open") {
+    return null;
+  }
+  return (
+    <p role="status" className="rounded-2xl bg-terracotta-soft p-3 text-sm font-semibold text-terracotta">
+      {status === "paused" ? t("takeawayPaused") : rules.hours ? fill(t("takeawayHoursAre"), { from: rules.hours.from, to: rules.hours.to }) : t("takeawayClosedNow")}
+    </p>
   );
 }
 
@@ -144,6 +159,20 @@ export function PickupTracker({ entity, orderId, onNew }: { entity: PublicEntity
     const interval = window.setInterval(load, 5000);
     return () => window.clearInterval(interval);
   }, [load]);
+
+  const [arriving, setArriving] = useState(false);
+  const markArrived = async () => {
+    setArriving(true);
+    setSendError(null);
+    try {
+      const data = await api<{ order: Order }>(`/api/restaurants/${entity.slug}/pickup/${orderId}/arrived`, { method: "POST" });
+      setOrder(data.order);
+    } catch (caught) {
+      setSendError(caught instanceof Error ? caught.message : t("somethingWrong"));
+    } finally {
+      setArriving(false);
+    }
+  };
 
   const markSent = async () => {
     setSending(true);
@@ -193,7 +222,29 @@ export function PickupTracker({ entity, orderId, onNew }: { entity: PublicEntity
       {order.etaMinutes && (order.status === "new" || order.status === "preparing") ? (
         <p className="text-sm text-muted">{fill(t("aboutMinutes"), { minutes: order.etaMinutes })}</p>
       ) : null}
-      <p className="text-xs text-muted">{order.lines.map((line) => `${line.quantity}× ${pick(line.name)}`).join(" · ")}</p>
+      {order.pickup?.car && order.status !== "served" && order.status !== "cancelled" ? (
+        order.pickup.arrivedAt ? (
+          <p className="flex items-center justify-center gap-2 rounded-2xl bg-cedar-soft p-3 text-sm font-semibold text-cedar">
+            <Car className="size-4" />
+            {t("comingToCar")}
+          </p>
+        ) : (
+          <div className="space-y-1.5">
+            <Button className="w-full" loading={arriving} onClick={markArrived}>
+              <Car className="size-5" />
+              {t("imOutside")}
+            </Button>
+            <p className="text-xs text-muted">{order.pickup.car}</p>
+          </div>
+        )
+      ) : null}
+      {takeawaySettings(entity.options).instructions && order.status !== "served" && order.status !== "cancelled" ? (
+        <p className="flex items-start gap-2 rounded-2xl bg-sand/50 p-3 text-start text-sm">
+          <Info className="mt-0.5 size-4 shrink-0 text-cedar" />
+          {takeawaySettings(entity.options).instructions}
+        </p>
+      ) : null}
+      <p className="text-xs text-muted">{order.lines.map((line) => `${line.quantity}× ${pick(line.name)}${line.modifiers.length ? ` (${line.modifiers.map(pick).join(", ")})` : ""}`).join(" · ")}</p>
       <div className="flex items-center justify-between border-t border-sand pt-3 font-bold">
         <span>{order.payment?.method === "whish" ? t("payWithWhish") : t("payAtCounter")}</span>
         <Money value={order.total} rate={entity.lbpRate} className="items-end" />

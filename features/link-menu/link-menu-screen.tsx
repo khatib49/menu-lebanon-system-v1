@@ -1,53 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Gamepad2, Gift, MapPin, MessageCircle, Minus, Plus, ShoppingBag, Store, Utensils, X } from "lucide-react";
+import { CalendarDays, Gamepad2, Gift, MapPin, MessageCircle, ShoppingBag, Store, Utensils, X } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
-import { DishPhoto } from "@/components/dish-photo";
 import { Button, LanguageToggle, Logo, Money, Spinner, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { brandStyle } from "@/lib/brand-style";
 import { fill } from "@/lib/i18n";
-import { basePrice, defaultOptionIds, unitPriceFor } from "@/lib/menu";
 import type { MenuItem, PublicEntity } from "@/lib/types";
 import { Sheet } from "@/features/guest/menu-extras";
 import { seedTableCart } from "@/features/guest/guest-context";
 import { SubmitRow, Field, fieldClass, Segmented } from "@/features/venue/venue-shell";
-import { TakeawayFields, placeTakeaway, takeawayReady, useTakeawayForm } from "@/features/venue/takeaway";
-
-type LinkCart = Record<string, number>;
-
-const cartChanged = "tawla-link-cart";
-
-function subscribeCart(onChange: () => void): () => void {
-  window.addEventListener(cartChanged, onChange);
-  return () => window.removeEventListener(cartChanged, onChange);
-}
-
-/** The guest's choices on the link menu, kept for the browser tab (the page is server-rendered, so it starts empty). */
-function useLinkCart(slug: string): [LinkCart, (next: LinkCart) => void] {
-  const key = `tawla-link-cart:${slug}`;
-  const raw = useSyncExternalStore(
-    subscribeCart,
-    () => window.sessionStorage.getItem(key),
-    () => null,
-  );
-  const cart = useMemo<LinkCart>(() => (raw ? (JSON.parse(raw) as LinkCart) : {}), [raw]);
-  const setCart = useCallback(
-    (next: LinkCart) => {
-      if (Object.keys(next).length) {
-        window.sessionStorage.setItem(key, JSON.stringify(next));
-      } else {
-        window.sessionStorage.removeItem(key);
-      }
-      window.dispatchEvent(new Event(cartChanged));
-    },
-    [key],
-  );
-  return [cart, setCart];
-}
+import { TakeawayFields, placeTakeaway, takeawayBlocker, useTakeawayForm } from "@/features/venue/takeaway";
+import { useTakeawayCart, type TakeawayCart } from "@/features/venue/takeaway-cart";
+import { BasketLines, TakeawayDishRow } from "@/features/venue/takeaway-menu";
+import { DishSheet } from "@/features/guest/item-choices";
+import { takeawaySettings, takeawayStatus } from "@/lib/takeaway-rules";
 
 /**
  * The business's public menu link (tawla.app/<slug>), for the Instagram bio, story links and
@@ -79,8 +49,9 @@ export function LinkMenuScreen({ slug, initial }: { slug: string; initial?: Publ
 
 function LinkMenu({ entity }: { entity: PublicEntity }) {
   const { t, pick } = useLocale();
-  const [cart, setCart] = useLinkCart(entity.slug);
+  const cart = useTakeawayCart(entity.slug, entity.items);
   const [checkout, setCheckout] = useState(false);
+  const [openItem, setOpenItem] = useState<MenuItem | null>(null);
   const [activeCategory, setActiveCategory] = useState(entity.categories[0]?.id ?? "");
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -89,22 +60,6 @@ function LinkMenu({ entity }: { entity: PublicEntity }) {
   const canTakeaway = features.has("pickup") && entity.options.pickup;
   const canOrder = canDineIn || canTakeaway;
   const items = entity.items.filter((item) => item.available);
-  const byId = useMemo(() => new Map(entity.items.map((item) => [item.id, item])), [entity.items]);
-  const lines = Object.entries(cart)
-    .map(([itemId, quantity]) => ({ item: byId.get(itemId), quantity }))
-    .filter((line): line is { item: MenuItem; quantity: number } => Boolean(line.item?.available) && line.quantity > 0);
-  const count = lines.reduce((sum, line) => sum + line.quantity, 0);
-  const total = Math.round(lines.reduce((sum, line) => sum + unitPriceFor(line.item, defaultOptionIds(line.item)) * line.quantity, 0) * 100) / 100;
-
-  const change = (item: MenuItem, delta: number) => {
-    const next = { ...cart, [item.id]: Math.max(0, (cart[item.id] ?? 0) + delta) };
-    if (!next[item.id]) {
-      delete next[item.id];
-    }
-    setCart(next);
-  };
-  const clear = () => setCart({});
-
   const jumpTo = (categoryId: string) => {
     setActiveCategory(categoryId);
     document.getElementById(`cat-${categoryId}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -148,7 +103,7 @@ function LinkMenu({ entity }: { entity: PublicEntity }) {
             <Button
               variant="light"
               className="mt-5 w-full py-3.5 text-base"
-              onClick={() => (count ? setCheckout(true) : menuRef.current?.scrollIntoView({ behavior: "smooth" }))}
+              onClick={() => (cart.count ? setCheckout(true) : menuRef.current?.scrollIntoView({ behavior: "smooth" }))}
             >
               <ShoppingBag className="size-5" />
               {t("orderNow")}
@@ -207,19 +162,25 @@ function LinkMenu({ entity }: { entity: PublicEntity }) {
             <section key={category.id} id={`cat-${category.id}`} className="scroll-mt-16 space-y-2">
               <h2 className="px-1 font-display text-xl font-bold">{pick(category.name)}</h2>
               {inCategory.map((item) => (
-                <ItemRow key={item.id} item={item} rate={entity.lbpRate} quantity={cart[item.id] ?? 0} canOrder={canOrder} onChange={(delta) => change(item, delta)} />
+                <TakeawayDishRow key={item.id} item={item} rate={entity.lbpRate} cart={cart} canOrder={canOrder} onOpen={() => setOpenItem(item)} />
               ))}
             </section>
           ) : null;
         })}
       </div>
 
-      {count > 0 && canOrder ? (
+      {openItem ? (
+        canOrder ? (
+          <DishSheet item={openItem} rate={entity.lbpRate} onClose={() => setOpenItem(null)} onAdd={cart.add} />
+        ) : null
+      ) : null}
+
+      {cart.count > 0 && canOrder ? (
         <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md p-4">
           <button type="button" onClick={() => setCheckout(true)} className="flex w-full items-center gap-3 rounded-2xl bg-cedar px-5 py-4 text-white shadow-lg">
-            <span className="grid size-7 place-items-center rounded-full bg-white/20 text-sm font-bold">{count}</span>
+            <span className="grid size-7 place-items-center rounded-full bg-white/20 text-sm font-bold">{cart.count}</span>
             <span className="flex-1 text-start font-semibold">{t("orderNow")}</span>
-            <Money value={total} className="font-bold" showLbp={false} />
+            <Money value={cart.total} className="font-bold" showLbp={false} />
           </button>
         </div>
       ) : null}
@@ -227,13 +188,10 @@ function LinkMenu({ entity }: { entity: PublicEntity }) {
       {checkout ? (
         <CheckoutSheet
           entity={entity}
-          lines={lines}
-          total={total}
+          cart={cart}
           canDineIn={canDineIn}
           canTakeaway={canTakeaway}
           onClose={() => setCheckout(false)}
-          onChange={change}
-          onPlaced={clear}
         />
       ) : null}
     </div>
@@ -249,73 +207,31 @@ function Chip({ icon, label }: { icon?: ReactNode; label: string }) {
   );
 }
 
-function ItemRow({ item, rate, quantity, canOrder, onChange }: { item: MenuItem; rate: number; quantity: number; canOrder: boolean; onChange: (delta: number) => void }) {
-  const { t, pick } = useLocale();
-  const price = basePrice(item);
-  return (
-    <div className={cn("flex gap-3 rounded-3xl border bg-white p-2.5", quantity ? "border-cedar" : "border-sand")}>
-      <DishPhoto item={item} emojiClassName="text-3xl" className="size-20 shrink-0 rounded-2xl" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <p className="font-semibold leading-snug">{pick(item.name)}</p>
-        <p className="line-clamp-2 text-xs text-muted">{pick(item.description)}</p>
-        <div className="mt-auto flex items-end justify-between gap-2 pt-1">
-          <span className="flex items-end gap-2">
-            <Money value={price} rate={rate} className={cn("text-sm font-bold", price < item.price && "text-terracotta")} />
-            {price < item.price ? (
-              <span className="text-xs text-muted line-through" dir="ltr">
-                ${item.price.toFixed(2)}
-              </span>
-            ) : null}
-          </span>
-          {canOrder ? (
-            <span className="flex items-center gap-2" dir="ltr">
-              {quantity ? (
-                <>
-                  <button type="button" aria-label={`- ${pick(item.name)}`} onClick={() => onChange(-1)} className="grid size-8 place-items-center rounded-full border border-sand">
-                    <Minus className="size-4" />
-                  </button>
-                  <span className="w-4 text-center text-sm font-bold">{quantity}</span>
-                </>
-              ) : null}
-              <button type="button" aria-label={`${t("add")} ${pick(item.name)}`} onClick={() => onChange(1)} className="grid size-8 place-items-center rounded-full bg-cedar text-white">
-                <Plus className="size-4" />
-              </button>
-            </span>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 type Mode = "dine_in" | "takeaway";
 
 function CheckoutSheet({
   entity,
-  lines,
-  total,
+  cart,
   canDineIn,
   canTakeaway,
   onClose,
-  onChange,
-  onPlaced,
 }: {
   entity: PublicEntity;
-  lines: Array<{ item: MenuItem; quantity: number }>;
-  total: number;
+  cart: TakeawayCart;
   canDineIn: boolean;
   canTakeaway: boolean;
   onClose: () => void;
-  onChange: (item: MenuItem, delta: number) => void;
-  onPlaced: () => void;
 }) {
-  const { t, pick } = useLocale();
+  const { t } = useLocale();
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>(canTakeaway ? "takeaway" : "dine_in");
+  const [mode, setMode] = useState<Mode>(
+    canTakeaway && !(canDineIn && takeawayStatus(takeawaySettings(entity.options), new Date()) === "paused") ? "takeaway" : "dine_in",
+  );
   const [table, setTable] = useState("");
   const [form, setForm] = useTakeawayForm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const blocker = takeawayBlocker(entity, form, cart.total, t);
   const tableNumber = Number(table);
   const tableValid = Number.isInteger(tableNumber) && tableNumber >= 1 && tableNumber <= entity.tableCount;
 
@@ -326,9 +242,9 @@ function CheckoutSheet({
       seedTableCart(
         entity.slug,
         tableNumber,
-        lines.map(({ item, quantity }) => ({ itemId: item.id, quantity, optionIds: defaultOptionIds(item), unitPrice: unitPriceFor(item, defaultOptionIds(item)) })),
+        cart.lines.map(({ itemId, quantity, optionIds, note, unitPrice }) => ({ itemId, quantity, optionIds, note, unitPrice })),
       );
-      onPlaced();
+      cart.clear();
       router.push(`/r/${entity.slug}/t/${tableNumber}/menu?cart=1`);
       return;
     }
@@ -336,11 +252,11 @@ function CheckoutSheet({
     try {
       const { order } = await placeTakeaway(
         entity,
-        lines.map(({ item, quantity }) => ({ itemId: item.id, quantity, optionIds: defaultOptionIds(item) })),
+        cart.orderLines(),
         form,
         { fromLink: true, label: t("takeaway") },
       );
-      onPlaced();
+      cart.clear();
       router.push(`/r/${entity.slug}/pickup?order=${order.id}`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t("somethingWrong"));
@@ -360,26 +276,12 @@ function CheckoutSheet({
         </button>
       </div>
 
-      <ul className="mb-4 space-y-2">
-        {lines.map(({ item, quantity }) => (
-          <li key={item.id} className="flex items-center gap-2 text-sm">
-            <span className="min-w-0 flex-1 truncate font-semibold">{pick(item.name)}</span>
-            <span className="flex items-center gap-2" dir="ltr">
-              <button type="button" aria-label={`- ${pick(item.name)}`} onClick={() => onChange(item, -1)} className="grid size-7 place-items-center rounded-full border border-sand">
-                <Minus className="size-3.5" />
-              </button>
-              <span className="w-4 text-center font-bold">{quantity}</span>
-              <button type="button" aria-label={`+ ${pick(item.name)}`} onClick={() => onChange(item, 1)} className="grid size-7 place-items-center rounded-full border border-sand">
-                <Plus className="size-3.5" />
-              </button>
-            </span>
-            <Money value={unitPriceFor(item, defaultOptionIds(item)) * quantity} showLbp={false} className="w-16 items-end" />
-          </li>
-        ))}
-      </ul>
+      <div className="mb-4">
+        <BasketLines cart={cart} items={entity.items} />
+      </div>
       <div className="mb-4 flex items-center justify-between border-t border-sand pt-3 font-bold">
         <span>{t("total")}</span>
-        <Money value={total} rate={entity.lbpRate} className="items-end" />
+        <Money value={cart.total} rate={entity.lbpRate} className="items-end" />
       </div>
 
       {canDineIn && canTakeaway ? (
@@ -400,12 +302,12 @@ function CheckoutSheet({
             <Field label={fill(t("tableNumberOf"), { count: entity.tableCount })}>
               <input value={table} onChange={(event) => setTable(event.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="1" dir="ltr" className={fieldClass} />
             </Field>
-            <SubmitRow busy={false} disabled={!tableValid || lines.length === 0} label={t("continueToTable")} error={error} onClick={() => void submit()} />
+            <SubmitRow busy={false} disabled={!tableValid || cart.count === 0} hint={t("enterTableNumber")} label={t("continueToTable")} error={error} onClick={() => void submit()} />
           </>
         ) : (
           <>
             <TakeawayFields entity={entity} form={form} onChange={setForm} />
-            <SubmitRow busy={busy} disabled={!takeawayReady(form) || lines.length === 0} label={t("placeTakeaway")} error={error} onClick={() => void submit()} />
+            <SubmitRow busy={busy} disabled={Boolean(blocker) || cart.count === 0} hint={blocker} label={t("placeTakeaway")} error={error} onClick={() => void submit()} />
           </>
         )}
       </div>

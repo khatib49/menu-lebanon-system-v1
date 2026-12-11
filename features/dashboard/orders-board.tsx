@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Banknote, ChefHat, Clock, Link2, Smartphone, Store, Utensils } from "lucide-react";
+import { Banknote, Car, ChefHat, Clock, Link2, Smartphone, Store, Utensils } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Button, Card, Money, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import type { TranslationKey } from "@/lib/i18n";
 import type { Order, OrderStatus } from "@/lib/types";
 import { useDashboard } from "./dashboard-shell";
+import { TakeawayPauseSwitch } from "./takeaway-settings";
 import { WhishConfirmations } from "./whish-confirmations";
 
 const columns: Array<{ status: OrderStatus; label: TranslationKey; tone: string }> = [
@@ -36,6 +37,9 @@ export function OrdersBoard() {
         <div>
           <h1 className="text-2xl font-bold">{t("orders")}</h1>
           <p className="text-sm text-muted">{t("ordersHint")}</p>
+        </div>
+        <div className="ms-auto">
+          <TakeawayPauseSwitch />
         </div>
       </header>
 
@@ -123,6 +127,7 @@ function OrderCard({ order }: { order: Order }) {
   const { slug, refresh } = useDashboard();
   const [busy, setBusy] = useState<OrderStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const action = nextAction[order.status];
   const waiting = minutesSince(order.createdAt);
 
@@ -139,8 +144,15 @@ function OrderCard({ order }: { order: Order }) {
     }
   };
 
+  const outside = Boolean(order.pickup?.arrivedAt) && order.status !== "served" && order.status !== "cancelled";
   return (
-    <Card className={cn("space-y-3 p-4", order.status === "cancelled" && "opacity-60")}>
+    <Card className={cn("space-y-3 p-4", order.status === "cancelled" && "opacity-60", outside && "ring-2 ring-terracotta")}>
+      {outside ? (
+        <p className="flex items-center gap-2 rounded-xl bg-terracotta-soft px-3 py-2 text-xs font-bold text-terracotta">
+          <Car className="size-4" />
+          {t("guestOutside")}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
         <OrderTag order={order} />
         {order.fromLink ? (
@@ -162,7 +174,14 @@ function OrderCard({ order }: { order: Order }) {
             {order.pickup.at ? new Date(order.pickup.at).toLocaleTimeString(locale === "ar" ? "ar-LB-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : t("asap")}
           </span>
         </div>
-      ) : (
+      ) : null}
+      {order.pickup?.car ? (
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-cedar">
+          <Car className="size-3.5" />
+          {t("toTheCar")} · {order.pickup.car}
+        </p>
+      ) : null}
+      {order.pickup ? null : (
         <span className="font-bold">
           {t("table")} {order.table}
         </span>
@@ -194,18 +213,18 @@ function OrderCard({ order }: { order: Order }) {
       </div>
       {error ? <p className="text-xs text-terracotta">{error}</p> : null}
       {action ? (
-        <div className="flex gap-2">
-          <Button className="flex-1 py-2 text-xs" loading={busy === action.status} onClick={() => move(action.status)}>
+        <div className="space-y-2">
+          <Button className="w-full py-2.5 text-sm" loading={busy === action.status} onClick={() => move(action.status)}>
             {t(action.label)}
           </Button>
           {order.status === "new" ? (
             <Button
-              variant="danger"
-              className="px-3 py-2 text-xs"
+              variant={confirmCancel ? "danger" : "secondary"}
+              className="w-full py-2 text-xs"
               loading={busy === "cancelled"}
-              onClick={() => move("cancelled")}
+              onClick={() => (confirmCancel ? move("cancelled") : setConfirmCancel(true))}
             >
-              {t("cancelOrder")}
+              {confirmCancel ? t("tapAgainToCancel") : t("cancelOrder")}
             </Button>
           ) : null}
         </div>
