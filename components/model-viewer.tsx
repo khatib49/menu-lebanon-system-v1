@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 let loader: Promise<unknown> | null = null;
 
@@ -26,6 +26,16 @@ export function useModelViewerReady(): boolean {
   return ready;
 }
 
+/** True when the browser can draw 3D. Without WebGL, model-viewer loads the dish but draws nothing. */
+function supportsWebGL(): boolean {
+  try {
+    const canvas = document.createElement("canvas");
+    return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
 type DishModelProps = {
   src: string;
   /** USDZ for iPhone AR Quick Look; without it the phone converts the GLB itself. */
@@ -44,11 +54,32 @@ type DishModelProps = {
 /** Rotatable 3D dish. With `ar`, phones can place it on the table through the camera. */
 export function DishModel({ src, iosSrc, poster, alt, className, ar = false, autoRotate = true, lazy = false, children }: DishModelProps) {
   const ready = useModelViewerReady();
-  if (!ready) {
-    return <div className={className} />;
+  // On the server this is false; in a browser without WebGL it starts true. Both render the same photo
+  // until model-viewer has loaded, so the first paint matches.
+  const [failed, setFailed] = useState(() => typeof document !== "undefined" && !supportsWebGL());
+  // A missing file, a lost WebGL context or a phone without 3D would otherwise leave an empty box.
+  const watchErrors = useCallback((element: HTMLElement | null) => {
+    if (!element) {
+      return;
+    }
+    const onError = () => setFailed(true);
+    element.addEventListener("error", onError);
+    return () => element.removeEventListener("error", onError);
+  }, []);
+
+  if (failed || !src || !ready) {
+    return (
+      <div className={className}>
+        {poster ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={poster} alt={alt} className="size-full object-contain p-6" />
+        ) : null}
+      </div>
+    );
   }
   return (
     <model-viewer
+      ref={watchErrors}
       src={src}
       ios-src={iosSrc}
       poster={poster}

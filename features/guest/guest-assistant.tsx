@@ -91,8 +91,9 @@ export function GuestAssistant({ raised }: { raised: boolean }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`fixed end-4 z-20 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-3 text-sm font-semibold text-white shadow-lg transition-all ${raised ? "bottom-24" : "bottom-5"}`}
-        style={{ insetInlineEnd: "max(1rem, calc((100vw - 28rem) / 2 + 1rem))" }}
+        // Sits on the start side: every dish card keeps its add button on the end side, where this used to cover it.
+        className={`fixed start-4 z-20 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-3 text-sm font-semibold text-white shadow-lg transition-all ${raised ? "bottom-24" : "bottom-5"}`}
+        style={{ insetInlineStart: "max(1rem, calc((100vw - 28rem) / 2 + 1rem))" }}
       >
         <Sparkles className="size-4 text-gold" />
         {t("askWaiter")}

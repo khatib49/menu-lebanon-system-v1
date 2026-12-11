@@ -41,7 +41,7 @@ export function GuestHome() {
           <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium">
             {pick(words.spot)} {table}
           </span>
-          <LanguageToggle className="border-white/30 bg-white/10 text-white hover:bg-white/20" />
+          <LanguageToggle onDark />
         </div>
         <div className="relative mt-10">
           {brand.logo ? (

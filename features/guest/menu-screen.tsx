@@ -281,7 +281,7 @@ function MenuHero() {
         </span>
         <span className="flex-1" />
         {has("table_service") ? <CallWaiterButton /> : null}
-        <LanguageToggle className="border-white/30 bg-black/20 text-white hover:bg-black/30" />
+        <LanguageToggle onDark />
       </div>
       <div className="relative flex items-end gap-3 px-5 pb-12 pt-16">
         {brand.logo ? (
@@ -448,7 +448,7 @@ export function CategoryScreen({ params }: { params: Promise<{ category: string 
           <BackLink href={`${basePath}/menu`} />
           <span className="flex-1" />
           {has("table_service") ? <CallWaiterButton /> : null}
-          <LanguageToggle className="border-white/30 bg-black/20 text-white hover:bg-black/30" />
+          <LanguageToggle onDark />
         </div>
         <div className="px-5 pb-6 pt-14">
           <h1 className="font-display text-3xl font-bold">{pick(category.name)}</h1>
