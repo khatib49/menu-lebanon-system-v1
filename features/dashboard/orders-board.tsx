@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ChefHat, Clock } from "lucide-react";
+import { Banknote, ChefHat, Clock, Link2, Smartphone, Store, Utensils } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
-import { Button, Card, cn } from "@/components/ui";
+import { Button, Card, Money, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import type { TranslationKey } from "@/lib/i18n";
 import type { Order, OrderStatus } from "@/lib/types";
 import { useDashboard } from "./dashboard-shell";
+import { WhishConfirmations } from "./whish-confirmations";
 
 const columns: Array<{ status: OrderStatus; label: TranslationKey; tone: string }> = [
   { status: "new", label: "statusNew", tone: "bg-terracotta-soft text-terracotta" },
@@ -37,6 +38,8 @@ export function OrdersBoard() {
           <p className="text-sm text-muted">{t("ordersHint")}</p>
         </div>
       </header>
+
+      <WhishConfirmations />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {columns.map((column) => {
@@ -69,8 +72,54 @@ export function minutesSince(iso: string): number {
   return Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 }
 
+/** Dine-in (a table) or Takeaway (picked up at the counter). */
+export function OrderTag({ order }: { order: Order }) {
+  const { t } = useLocale();
+  return order.pickup ? (
+    <span className="inline-flex items-center gap-1 rounded-full bg-gold/20 px-2 py-0.5 text-ink">
+      <Store className="size-3" />
+      {t("takeaway")}
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1 rounded-full bg-cedar-soft px-2 py-0.5 text-cedar">
+      <Utensils className="size-3" />
+      {t("dineIn")}
+    </span>
+  );
+}
+
+/** How a takeaway order is paid: cash at the counter, or Whish (and whether the owner confirmed it). */
+function PaymentLine({ order }: { order: Order }) {
+  const { t } = useLocale();
+  const whish = order.payment?.method === "whish";
+  const status = order.payment?.status ?? "unpaid";
+  const label = !whish
+    ? t("cashAtCounter")
+    : status === "confirmed"
+      ? t("whishPaidConfirmed")
+      : status === "awaiting"
+        ? t("whishToConfirmShort")
+        : status === "rejected"
+          ? t("whishNotReceived")
+          : t("whishNotSentYet");
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold",
+        whish && status === "confirmed" ? "bg-cedar-soft text-cedar" : whish && status === "rejected" ? "bg-terracotta-soft text-terracotta" : "bg-sand/60",
+      )}
+    >
+      <span className="inline-flex items-center gap-1.5">
+        {whish ? <Smartphone className="size-3.5" /> : <Banknote className="size-3.5" />}
+        {label}
+      </span>
+      <Money value={order.total} showLbp={false} />
+    </div>
+  );
+}
+
 function OrderCard({ order }: { order: Order }) {
-  const { t, pick } = useLocale();
+  const { t, pick, locale } = useLocale();
   const { slug, refresh } = useDashboard();
   const [busy, setBusy] = useState<OrderStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -92,20 +141,32 @@ function OrderCard({ order }: { order: Order }) {
 
   return (
     <Card className={cn("space-y-3 p-4", order.status === "cancelled" && "opacity-60")}>
-      <div className="flex items-center justify-between">
-        {order.pickup ? (
-          <span className="font-bold text-cedar">
-            {t("walletPickup")} · {order.pickup.name} · <span className="font-mono" dir="ltr">{order.pickup.code}</span>
+      <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+        <OrderTag order={order} />
+        {order.fromLink ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2 py-0.5 text-muted">
+            <Link2 className="size-3" />
+            {t("viaLink")}
           </span>
-        ) : (
-          <span className="font-bold">
-            {t("table")} {order.table}
-          </span>
-        )}
-        <span className="text-xs text-muted" dir="ltr">
+        ) : null}
+        <span className="ms-auto text-muted" dir="ltr">
           #{order.number}
         </span>
       </div>
+      {order.pickup ? (
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span className="font-bold">
+            {order.pickup.name} · <span className="font-mono" dir="ltr">{order.pickup.code}</span>
+          </span>
+          <span className="text-xs text-muted">
+            {order.pickup.at ? new Date(order.pickup.at).toLocaleTimeString(locale === "ar" ? "ar-LB-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : t("asap")}
+          </span>
+        </div>
+      ) : (
+        <span className="font-bold">
+          {t("table")} {order.table}
+        </span>
+      )}
       <ul className="space-y-1.5 text-sm">
         {order.lines.map((line, index) => (
           <li key={index}>
@@ -118,6 +179,7 @@ function OrderCard({ order }: { order: Order }) {
           </li>
         ))}
       </ul>
+      {order.pickup ? <PaymentLine order={order} /> : null}
       <div className="flex items-center justify-between text-xs">
         <span
           className={cn(

@@ -233,6 +233,7 @@ export function defaultOptions(type: BusinessType): VenueOptions {
     coalService: false,
     prescriptions: type === "pharmacy",
     stampCard: { enabled: type === "cafe" || type === "bakery", stampsNeeded: 6, categoryIds: [] },
+    games: { enabled: type !== "pharmacy" && type !== "retail" },
   };
 }
 

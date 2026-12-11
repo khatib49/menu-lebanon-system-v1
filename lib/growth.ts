@@ -374,9 +374,22 @@ export function collectStamp(
   if (store.stampedPayments.has(payment.id)) {
     throw new StoreError("This payment already has its stamp");
   }
+  return addStamp(store, { phone, name: body.name, locale: body.locale, key: payment.id, table: payment.table }, now);
+}
+
+/**
+ * Gives one stamp to the member with this phone (signing them up with their name when new).
+ * `key` is what earned it (a payment, a game played while waiting for an order) so it stamps once.
+ */
+export function addStamp(
+  store: Store,
+  { phone, name: rawName, locale, key, table }: { phone: string; name?: unknown; locale?: unknown; key: string; table?: number },
+  now = new Date(),
+): StampStatus {
+  const settings = store.entity.options.stampCard;
   let customer = store.customers.find((candidate) => candidate.phone === phone);
   if (!customer) {
-    const name = typeof body.name === "string" ? body.name.trim().slice(0, 60) : "";
+    const name = typeof rawName === "string" ? rawName.trim().slice(0, 60) : "";
     if (name.length < 2) {
       throw new StoreError("Enter your name to start a stamp card");
     }
@@ -384,15 +397,15 @@ export function collectStamp(
       id: newId("cus"),
       name,
       phone,
-      locale: body.locale === "en" ? "en" : "ar",
+      locale: locale === "en" ? "en" : "ar",
       marketingConsent: false,
       inviteCode: randomCode(6),
-      joinedTable: payment.table || undefined,
+      joinedTable: table || undefined,
       createdAt: now.toISOString(),
     };
     store.customers.push(customer);
   }
-  store.stampedPayments.add(payment.id);
+  store.stampedPayments.add(key);
   const card = store.stampCards.get(customer.id) ?? { stamps: 0, earned: 0 };
   card.stamps += 1;
   let rewardCode: string | undefined;

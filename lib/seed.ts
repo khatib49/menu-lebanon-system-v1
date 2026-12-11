@@ -319,6 +319,8 @@ export function createDemoRestaurant(): Restaurant {
       whatsapp: "+96170000001",
       googleReviewUrl: "https://g.page/r/beit-beirut-demo/review",
       stampCard: { enabled: true, stampsNeeded: 6, categoryIds: ["desserts"] },
+      whish: { number: "+96170000001", name: "Beit Beirut" },
+      games: { enabled: true, stampScore: 15 },
     },
   };
   // Real photos (and 3D plates made from them) for the sample dishes; see lib/dish-media.ts.

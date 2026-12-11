@@ -8,6 +8,8 @@ import { api } from "@/lib/api-client";
 import type { LocalizedText, Order, OrderStatus, PrescriptionRequest, StockAlert } from "@/lib/types";
 import { formatWhen } from "@/features/venue/book-screen";
 import { useDashboard } from "./dashboard-shell";
+import { OrderTag } from "./orders-board";
+import { WhishConfirmations } from "./whish-confirmations";
 import { ErrorNote } from "./form-kit";
 
 type Inbox = {
@@ -60,6 +62,7 @@ export function InboxScreen() {
         <p className="text-sm text-muted">{t("inboxHint")}</p>
       </div>
       <ErrorNote message={error} />
+      <WhishConfirmations />
       {inbox === null ? <Spinner /> : null}
 
       <Section icon={ShoppingBag} title={t("pickupOrders")} count={activePickups.length} off={!options.pickup}>
@@ -78,6 +81,20 @@ export function InboxScreen() {
                   </span>
                 </div>
                 <p className="text-sm">{order.lines.map((line) => `${line.quantity}× ${pick(line.name)}`).join(" · ")}</p>
+                <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+                  <OrderTag order={order} />
+                  <span className="rounded-full bg-sand px-2 py-0.5">
+                    {order.payment?.method === "whish"
+                      ? order.payment.status === "confirmed"
+                        ? t("whishPaidConfirmed")
+                        : order.payment.status === "awaiting"
+                          ? t("whishToConfirmShort")
+                          : order.payment.status === "rejected"
+                            ? t("whishNotReceived")
+                            : t("whishNotSentYet")
+                      : t("cashAtCounter")}
+                  </span>
+                </p>
                 <div className="flex items-center justify-between gap-2">
                   <Money value={order.total} showLbp={false} className="font-bold" />
                   {next ? (

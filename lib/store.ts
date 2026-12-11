@@ -16,6 +16,7 @@ import type {
   OrderStatus,
   Payment,
   PaymentMethod,
+  PendingPayment,
   CashDetails,
   Restaurant,
   AbStats,
@@ -38,6 +39,7 @@ import type {
   SplitMode,
   TablePerson,
   Voucher,
+  WhishToConfirm,
 } from "./types";
 
 /**
@@ -478,10 +480,11 @@ export function summarizeBill(bill: Bill): BillView {
   const total = roundMoney(subtotal - discount);
   const paid = roundMoney(bill.payments.reduce((sum, payment) => sum + payment.amount, 0));
   const tips = roundMoney(bill.payments.reduce((sum, payment) => sum + payment.tip, 0));
+  const awaiting = roundMoney((bill.pending ?? []).filter((entry) => entry.status === "awaiting").reduce((sum, entry) => sum + entry.amount, 0));
   return {
     ...bill,
     discounts,
-    summary: { subtotal, discount, total, paid, tips, remaining: roundMoney(Math.max(total - paid, 0)) },
+    summary: { subtotal, discount, total, paid, tips, remaining: roundMoney(Math.max(total - paid, 0)), awaiting },
   };
 }
 
@@ -647,7 +650,7 @@ export function updateOrderStatus(slug: string, orderId: string, status: OrderSt
 
   order.status = status;
   order.updatedAt = new Date().toISOString();
-  // A pick-up order is paid at the counter when it is collected.
+  // A pick-up order is paid when it is collected: in cash at the counter, or by the Whish transfer the owner confirmed.
   if (order.pickup && status === "served") {
     store.payments.unshift({
       id: newId("pay"),
@@ -655,7 +658,7 @@ export function updateOrderStatus(slug: string, orderId: string, status: OrderSt
       amount: order.total,
       tip: 0,
       total: order.total,
-      method: "cash",
+      method: order.payment?.method === "whish" && order.payment.status === "confirmed" ? "whish" : "cash",
       splitMode: "full",
       createdAt: order.updatedAt,
     });
@@ -696,8 +699,24 @@ export function cashChange(charge: number, usd: number, lbp: number, rate: numbe
   return { usd: roundMoney(usd), lbp: Math.round(lbp), changeUsd, changeLbp: Math.floor((changeUsd * rate) / 1000) * 1000 };
 }
 
-/** Records a (simulated) payment against the table's open bill. */
-export function payBill(slug: string, table: number, input: PaymentInput): { bill: BillView; payment: Payment } {
+/** Short code a guest writes in a Whish note so the owner can match the transfer. */
+export function paymentReference(prefix: string): string {
+  const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  return `${prefix}-${Array.from(bytes, (byte) => letters[byte % letters.length]).join("")}`;
+}
+
+/**
+ * Records a (simulated) payment against the table's open bill. When the business has set its own
+ * Whish account, a Whish payment is sent by hand: it waits as `pending` until the owner confirms
+ * it (see lib/whish.ts), and only then counts as paid.
+ */
+export function payBill(
+  slug: string,
+  table: number,
+  input: PaymentInput,
+  { confirming }: { confirming?: string } = {},
+): { bill: BillView; payment?: Payment; pending?: PendingPayment } {
   requireFeature(slug, "payments");
   const restaurant = getRestaurant(slug);
   assertTable(restaurant, table);
@@ -709,9 +728,14 @@ export function payBill(slug: string, table: number, input: PaymentInput): { bil
     throw new StoreError("Unsupported payment method");
   }
 
-  const { remaining } = summarizeBill(bill).summary;
+  const summary = summarizeBill(bill).summary;
+  // Whish payments still waiting are held back, so nobody pays the same part twice.
+  const held = confirming
+    ? roundMoney(summary.awaiting - (bill.pending?.find((entry) => entry.id === confirming)?.amount ?? 0))
+    : summary.awaiting;
+  const remaining = roundMoney(Math.max(summary.remaining - held, 0));
   if (remaining <= 0) {
-    throw new StoreError("This bill is already paid");
+    throw new StoreError(held > 0 ? "The rest of this bill is waiting for a Whish confirmation" : "This bill is already paid");
   }
 
   let amount: number;
@@ -726,7 +750,10 @@ export function payBill(slug: string, table: number, input: PaymentInput): { bil
       if (!line) {
         throw new StoreError("Unknown bill item");
       }
-      const unpaid = line.quantity - line.paidQuantity;
+      const held = (bill.pending ?? [])
+        .filter((entry) => entry.status === "awaiting" && entry.id !== confirming)
+        .reduce((sum, entry) => sum + (entry.lines?.find((pending) => pending.lineId === line.id)?.quantity ?? 0), 0);
+      const unpaid = line.quantity - line.paidQuantity - held;
       if (!Number.isInteger(selection.quantity) || selection.quantity < 1 || selection.quantity > unpaid) {
         throw new StoreError(`${line.name.en} is already paid`);
       }
@@ -753,6 +780,25 @@ export function payBill(slug: string, table: number, input: PaymentInput): { bil
     input.method === "cash"
       ? cashChange(roundMoney(amount + tip), Number(input.cash?.usd ?? 0) || 0, Number(input.cash?.lbp ?? 0) || 0, restaurant.lbpRate)
       : undefined;
+
+  const whish = getRestaurant(slug).options.whish;
+  if (input.method === "whish" && whish && !confirming) {
+    const pending: PendingPayment = {
+      id: newId("wsh"),
+      reference: paymentReference(`T${table}`),
+      method: "whish",
+      amount,
+      tip,
+      total: roundMoney(amount + tip),
+      splitMode: input.splitMode,
+      lines: input.splitMode === "items" ? input.lines!.map(({ lineId, quantity }) => ({ lineId, quantity })) : undefined,
+      status: "unsent",
+      createdAt: new Date().toISOString(),
+    };
+    // Earlier transfers this guest started but never sent are dropped.
+    bill.pending = [...(bill.pending ?? []).filter((entry) => entry.status !== "unsent" || Date.now() - new Date(entry.createdAt).getTime() < 30 * 60 * 1000), pending];
+    return { bill: summarizeBill(bill), pending };
+  }
 
   if (input.splitMode === "items") {
     for (const selection of input.lines!) {
@@ -892,6 +938,28 @@ export function summarizeItemSales(orders: Order[], restaurant: Restaurant, sinc
   return [...totals.values()].sort((first, second) => second.quantity - first.quantity || second.revenue - first.revenue);
 }
 
+/** Whish transfers guests say they sent (table bills and takeaway orders), for the owner to check, oldest first. */
+export function whishToConfirm(store: Store): WhishToConfirm[] {
+  const fromBills = [...store.bills.values()].flatMap((bill) =>
+    (bill.pending ?? [])
+      .filter((entry) => entry.status === "awaiting")
+      .map<WhishToConfirm>((entry) => ({ id: entry.id, kind: "bill", table: bill.table, total: entry.total, reference: entry.reference, sentAt: entry.sentAt ?? entry.createdAt })),
+  );
+  const fromOrders = store.orders
+    .filter((order) => order.payment?.method === "whish" && order.payment.status === "awaiting" && order.status !== "cancelled")
+    .map<WhishToConfirm>((order) => ({
+      id: order.id,
+      kind: "order",
+      table: order.table,
+      orderNumber: order.number,
+      name: order.pickup?.name,
+      total: order.total,
+      reference: order.payment!.reference,
+      sentAt: order.payment!.sentAt ?? order.createdAt,
+    }));
+  return [...fromBills, ...fromOrders].sort((first, second) => first.sentAt.localeCompare(second.sentAt));
+}
+
 export function getDashboard(slug: string): DashboardData {
   const restaurant = getRestaurant(slug);
   const store = getStore(slug);
@@ -905,6 +973,7 @@ export function getDashboard(slug: string): DashboardData {
   const today = store.payments.filter((payment) => new Date(payment.createdAt) >= startOfDay);
   const ratings = store.reviews.map((review) => review.rating);
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const whish = whishToConfirm(store);
 
   return {
     restaurant: { ...restaurant, access: getAccess(slug) },
@@ -925,6 +994,7 @@ export function getDashboard(slug: string): DashboardData {
     ),
     payments: store.payments.slice(0, 50),
     reviews: store.reviews.slice(0, 50),
+    whish,
     stats: {
       salesToday: roundMoney(today.reduce((sum, payment) => sum + payment.amount, 0)),
       tipsToday: roundMoney(today.reduce((sum, payment) => sum + payment.tip, 0)),
@@ -937,6 +1007,7 @@ export function getDashboard(slug: string): DashboardData {
         store.prescriptions.filter((request) => request.status === "new").length +
         store.orders.filter((order) => order.pickup && order.status === "new").length,
       pendingBookings: store.reservations.filter((reservation) => reservation.status === "pending").length,
+      whishToConfirm: whish.length,
       openTables: tables.filter((entry) => entry.bill?.status === "open").length,
       outstanding: roundMoney(
         tables.reduce((sum, entry) => sum + (entry.bill?.status === "open" ? entry.bill.summary.remaining : 0), 0),

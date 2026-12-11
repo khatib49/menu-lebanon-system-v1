@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, CalendarDays, CreditCard, FileText, Gift, MapPin, Receipt, ShoppingBag, Wallet } from "lucide-react";
+import { BookOpen, CalendarDays, CreditCard, FileText, Gamepad2, Gift, MapPin, Receipt, ShoppingBag, Wallet } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Logo, Money } from "@/components/ui";
 import { useGuest } from "./guest-context";
@@ -21,6 +21,7 @@ export function GuestHome() {
     has("pickup") && options.pickup ? { href: `${venue}/pickup`, label: t("pickupTitle"), icon: ShoppingBag } : null,
     has("gift_cards") ? { href: `${venue}/gift`, label: t("giftTitle"), icon: Gift } : null,
     options.prescriptions ? { href: `${venue}/prescription`, label: t("prescriptionTitle"), icon: FileText } : null,
+    options.games?.enabled ? { href: `${venue}/play?back=${encodeURIComponent(`${venue}/t/${table}`)}`, label: t("miniGames"), icon: Gamepad2 } : null,
     { href: "/wallet", label: t("walletTitle"), icon: Wallet },
   ].filter((extra) => extra !== null);
 

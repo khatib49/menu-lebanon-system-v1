@@ -5,6 +5,7 @@ import {
   getRestaurant,
   getStore,
   newId,
+  paymentReference,
   pricedEntity,
   requireFeature,
   roundMoney,
@@ -43,7 +44,16 @@ function limitPerPhone(entries: Array<{ phone: string; createdAt: string }>, pho
   }
 }
 
-export type PickupInput = { name?: unknown; phone?: unknown; at?: unknown; lines?: OrderLineInput[] };
+export type PickupInput = {
+  name?: unknown;
+  phone?: unknown;
+  at?: unknown;
+  lines?: OrderLineInput[];
+  /** "cash" at the counter (default) or "whish", sent by hand and confirmed by the owner. */
+  payWith?: unknown;
+  /** Placed from the public menu link. */
+  fromLink?: unknown;
+};
 
 /** A pick-up order: the kitchen sees it as "Pick-up" and it is paid at the counter. */
 export function placePickupOrder(slug: string, input: PickupInput): Order {
@@ -65,6 +75,13 @@ export function placePickupOrder(slug: string, input: PickupInput): Order {
     }
     at = time.toISOString();
   }
+  const payWith = input.payWith === undefined || input.payWith === "cash" ? "cash" : input.payWith === "whish" ? "whish" : null;
+  if (!payWith) {
+    throw new StoreError("Choose cash or Whish");
+  }
+  if (payWith === "whish" && !restaurant.options.whish?.number) {
+    throw new StoreError("This business does not take Whish yet");
+  }
   const store = getStore(slug);
   const recent = store.orders.filter((order) => order.pickup).map((order) => ({ phone: order.pickup!.phone, createdAt: order.createdAt }));
   limitPerPhone(recent, phone, 5);
@@ -82,7 +99,10 @@ export function placePickupOrder(slug: string, input: PickupInput): Order {
     updatedAt: now,
     etaMinutes: estimateMinutes(store, restaurant, lines),
     pickup: { name, phone, code: randomCode(4), at },
+    payment: { method: payWith, status: "unpaid", reference: "" },
+    fromLink: input.fromLink === true ? true : undefined,
   };
+  order.payment!.reference = paymentReference(`P${order.number}`);
   store.orders.push(order);
   return order;
 }

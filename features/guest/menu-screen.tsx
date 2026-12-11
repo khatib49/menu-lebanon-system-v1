@@ -62,7 +62,8 @@ function MenuFrame({ children }: { children: ReactNode }) {
   const { cart, has, preview } = useGuest();
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [viewerItem, setViewerItem] = useState<MenuItem | null>(null);
-  const [cartOpen, setCartOpen] = useState(false);
+  // Coming from the public menu link with dishes already chosen: open the cart straight away.
+  const [cartOpen, setCartOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("cart") === "1" && cart.length > 0);
   const [tableCartOpen, setTableCartOpen] = useState(false);
   const [sentFromTable, setSentFromTable] = useState(false);
   const { cart: tableCart, refresh: refreshTableCart } = useTableCart();

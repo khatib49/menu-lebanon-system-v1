@@ -65,7 +65,7 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
   const features = data?.restaurant.access.features ?? [];
   const links: Array<{ href: string; label: string; icon: typeof ChefHat; badge: number; feature?: FeatureKey }> = [
     { href: base, label: t("overview"), icon: LayoutDashboard, badge: 0 },
-    { href: `${base}/orders`, label: t("orders"), icon: ChefHat, badge: newOrders, feature: "ordering" },
+    { href: `${base}/orders`, label: t("orders"), icon: ChefHat, badge: newOrders + (data?.stats.whishToConfirm ?? 0), feature: "ordering" },
     { href: `${base}/inbox`, label: t("inboxTitle"), icon: Inbox, badge: data?.stats.inbox ?? 0 },
     { href: `${base}/bookings`, label: t("bookingsTitle"), icon: CalendarDays, badge: data?.stats.pendingBookings ?? 0, feature: "reservations" },
     { href: `${base}/customers`, label: t("customers"), icon: Users, badge: data?.stats.pendingMessages ?? 0, feature: "rewards" },

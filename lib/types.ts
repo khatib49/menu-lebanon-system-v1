@@ -197,6 +197,28 @@ export type VenueOptions = {
   /** Google review page: happy guests are invited to post there. */
   googleReviewUrl?: string;
   stampCard: StampCardSettings;
+  /** Whish account guests send money to by hand, until a Whish merchant connection exists. */
+  whish?: WhishAccount;
+  /** "While you wait" mini games on the menu and order pages. */
+  games: GameSettings;
+};
+
+/** The business's Whish account, shown to guests who pay with Whish. */
+export type WhishAccount = {
+  /** International format, e.g. +96170123456. */
+  number: string;
+  /** Name on the Whish account, so guests know they send to the right place. */
+  name?: string;
+  /** Photo of the business's Whish QR code. */
+  qr?: string;
+};
+
+export type GameId = "falafel-hop" | "olive-trail" | "souk-dash" | "kaak-stack";
+
+export type GameSettings = {
+  enabled: boolean;
+  /** A score in any game at or above this wins one stamp on the stamp card; none = no prize. */
+  stampScore?: number;
 };
 
 /** "Buy 5, the 6th is free": one stamp per paid visit. */
@@ -255,6 +277,17 @@ export type PickupInfo = {
   at?: string;
 };
 
+/** Paid at the counter in cash, or sent by hand with Whish and confirmed by the owner. */
+export type OrderPaymentChoice = {
+  method: "cash" | "whish";
+  /** `unpaid` until the guest says they sent it; then the owner confirms or rejects it. */
+  status: "unpaid" | "awaiting" | "confirmed" | "rejected";
+  /** Short code the guest writes in the Whish note, so the owner can match the transfer. */
+  reference: string;
+  sentAt?: string;
+  decidedAt?: string;
+};
+
 export type OrderLine = {
   itemId: string;
   name: LocalizedText;
@@ -275,8 +308,12 @@ export type Order = {
   updatedAt: string;
   /** Minutes the kitchen expects to need, worked out when the order is placed. */
   etaMinutes?: number;
-  /** Table 0 orders are pick-up orders. */
+  /** Table 0 orders are pick-up (takeaway) orders. */
   pickup?: PickupInfo;
+  /** Takeaway orders: how the guest pays. */
+  payment?: OrderPaymentChoice;
+  /** Placed from the business's public menu link (Instagram, WhatsApp) rather than a table QR code. */
+  fromLink?: boolean;
 };
 
 export type SplitMode = "full" | "equal" | "items" | "custom";
@@ -314,6 +351,26 @@ export type BillDiscount = {
   lineId?: string;
 };
 
+/** A table payment the guest sent by hand with Whish; it counts once the owner confirms it. */
+export type PendingPayment = {
+  id: string;
+  /** Short code the guest writes in the Whish note. */
+  reference: string;
+  method: "whish";
+  amount: number;
+  tip: number;
+  total: number;
+  splitMode: SplitMode;
+  lines?: Array<{ lineId: string; quantity: number }>;
+  /** `unsent` until the guest says they sent it; only `awaiting` ones are held back from the bill. */
+  status: "unsent" | "awaiting" | "confirmed" | "rejected";
+  createdAt: string;
+  sentAt?: string;
+  decidedAt?: string;
+  /** The payment recorded when the owner confirmed it. */
+  paymentId?: string;
+};
+
 export type Bill = {
   id: string;
   table: number;
@@ -322,6 +379,8 @@ export type Bill = {
   lines: BillLine[];
   discounts: BillDiscount[];
   payments: Payment[];
+  /** Whish payments waiting for the owner's confirmation. */
+  pending?: PendingPayment[];
   openedAt: string;
   closedAt?: string;
 };
@@ -345,6 +404,8 @@ export type BillSummary = {
   paid: number;
   remaining: number;
   tips: number;
+  /** Whish payments sent but not confirmed yet (amount without tip). */
+  awaiting: number;
 };
 
 export type BillView = Bill & { summary: BillSummary };
@@ -385,7 +446,33 @@ export type DashboardData = {
     inbox: number;
     /** Bookings waiting for the owner's answer. */
     pendingBookings: number;
+    /** Whish payments the owner still has to confirm. */
+    whishToConfirm: number;
   };
+  /** Whish payments the guests say they sent, oldest first. */
+  whish: WhishToConfirm[];
+};
+
+/** One Whish transfer for the owner to check in their Whish app. */
+export type WhishToConfirm = {
+  id: string;
+  kind: "bill" | "order";
+  table: number;
+  orderNumber?: number;
+  name?: string;
+  total: number;
+  reference: string;
+  sentAt: string;
+};
+
+/** How the guest is told to pay with Whish. v1 is "manual": send to the number, the owner confirms. */
+export type WhishInstructions = {
+  mode: "manual";
+  number: string;
+  name?: string;
+  qr?: string;
+  amount: number;
+  reference: string;
 };
 
 /** Owner-editable rules of the customer retention programme. */

@@ -29,6 +29,8 @@ export SUPER_ADMIN_PASSWORD=choose-one   # otherwise a random one is printed in 
 npm run dev                              # http://localhost:3000
 ```
 
+- Public menu link (for Instagram and WhatsApp): `/beit-beirut`
+- Mini games: `/r/beit-beirut/play`
 - Guest demo: `/r/beit-beirut/t/3` (tables 3, 5 and 8 start with open bills)
 - Owner dashboard: `/login` → `owner@beitbeirut.demo` / `demo1234`
 - Super admin: `/admin`
@@ -43,6 +45,7 @@ npm run dev                              # http://localhost:3000
 | `DEMO_OWNER_PASSWORD` | Password of the sample owners (default `demo1234`). |
 | `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` | Hides the demo accounts on the sign-in page. |
 | `ANTHROPIC_API_KEY` | Turns on the AI assistants and the AI design helper. |
+| `NEXT_PUBLIC_SITE_URL` | Public address (e.g. `https://tawla.app`), used for menu link previews. |
 
 ## Platform: businesses, trials, subscriptions and plans
 
@@ -131,9 +134,42 @@ Plans:
 - Pro adds pick-up, bookings and promotions.
 - Premium adds everything, including gift cards.
 
+## Menu link, dine-in or takeaway, Whish and mini games
+
+**Menu link.** Every business has a short public link, `/<business>` (for example `/beit-beirut`), to put in an
+Instagram bio or send on WhatsApp. It is a light, mobile-first menu with prices in USD and LBP, a clear
+**Order now** button and a preview image for WhatsApp, Instagram and other apps (Open Graph). Owners copy or
+share it from **Growth** or **Tables & QR**. Words such as `admin`, `dashboard` or `play` can't be used as business links.
+
+**Dine-in or takeaway.** On checkout the guest picks one (there is no delivery):
+- *Dine-in*: they type their table number and land on that table's cart, the same flow as scanning the table QR.
+- *Takeaway*: name, phone and pick-up time (ASAP or a 15-minute slot), then the pick-up tracker.
+
+The orders board tags each order **Dine-in** or **Takeaway** and shows "via link" for orders from the menu link.
+
+**Whish or cash, confirmed by hand.** In **Growth → Services**, the owner adds the Whish number (and optionally a
+name and a QR image). Then:
+1. The guest sees the number, the amount and a reference code, sends the money in their Whish app and taps **I've sent it**.
+2. The order or the table payment waits under **Whish to confirm** on the dashboard.
+3. The owner checks their Whish app and taps **Received** or **Not received**.
+
+Until it is confirmed, a table payment holds its share of the bill so nobody pays it twice. Cash is paid at the
+counter or table. Everything goes through `lib/whish.ts` (`whishProvider`), so a real Whish integration can
+replace the manual step later. A business without a Whish number keeps the simulated payment.
+
+**Mini games.** Four original games to play while waiting, at `/r/<business>/play`:
+- **Falafel Hop**: tap to hop between cedars and vines.
+- **Olive Trail**: a snake-style olive line.
+- **Souk Dash**: a maze chase, collecting pistachios away from the souk cats.
+- **Kaak Stack**: stack kaak rings.
+
+They're linked from the menu, the order tracker and the pick-up page, and switched on or off in **Growth →
+Services**. If the owner sets a "score that wins a stamp", a guest with an order from the last 3 hours who reaches
+it can claim one loyalty stamp per order.
+
 ## Tests
 
-The API tests (`tests/api.test.mjs`, and `tests/ideas.test.mjs` for the extras above) drive a running server through ordering, the kitchen, every way to pay,
+The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games) drive a running server through ordering, the kitchen, every way to pay,
 reward codes, table service, uploads, the AI endpoints and every page. Data is kept in memory, so test a fresh server:
 
 ```bash
@@ -200,5 +236,9 @@ Next.js (App Router) + React + TypeScript + Tailwind CSS. The API routes live in
 - WhatsApp messages are **wa.me links** that open WhatsApp with the text ready: the owner (or guest) still taps
   send. Nothing is sent automatically; that needs the WhatsApp Business API.
 - The Google review invite opens the review link the owner pasted; Tawla cannot see whether a review was posted.
+- Whish payments are **confirmed by hand** by the owner; Tawla does not see the Whish account.
+- Game scores are reported by the guest's browser, so a stamp from a game is limited to one per recent order.
+- A wrong menu link shows a "could not be found" page marked noindex, but answers HTTP 200 (a limit of
+  streamed pages in Next.js).
 - One sign-in per business (the owner); staff accounts with roles are not built yet.
 - Subscription payments are recorded by the super admin; online billing is not connected.

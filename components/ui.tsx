@@ -10,7 +10,8 @@ export function cn(...classes: Array<string | false | null | undefined>): string
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  /** `light`: a white button on a coloured background (headers, game overlays). */
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "light";
   loading?: boolean;
 };
 
@@ -25,6 +26,7 @@ export function Button({ variant = "primary", loading, className, children, disa
         variant === "secondary" && "border border-sand bg-white text-ink hover:bg-sand/50",
         variant === "ghost" && "text-ink hover:bg-sand/60",
         variant === "danger" && "bg-terracotta-soft text-terracotta hover:bg-terracotta hover:text-white",
+        variant === "light" && "bg-white text-cedar shadow-sm hover:bg-white/90",
         className,
       )}
     >

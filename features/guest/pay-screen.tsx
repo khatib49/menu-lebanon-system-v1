@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Banknote, CheckCircle2, CreditCard, Divide, ExternalLink, ListChecks, PenLine, ShieldCheck, Smartphone, Stamp, Star, UserRound, Wallet } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Button, Card, Money, Spinner, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { formatTime } from "@/lib/format";
 import { fill, type TranslationKey } from "@/lib/i18n";
-import type { BillView, Payment, PaymentMethod, SplitMode } from "@/lib/types";
+import type { BillView, Payment, PaymentMethod, PendingPayment, SplitMode, WhishInstructions } from "@/lib/types";
+import { WhishPanel } from "@/features/venue/whish-panel";
 import { useGuest } from "./guest-context";
 import { deviceId, guestName, wallet } from "./device";
 import { CodeInput } from "./rewards";
@@ -41,7 +42,7 @@ export function PayScreen() {
         <Spinner />
       ) : bill === null ? (
         <EmptyBill />
-      ) : bill.status === "paid" ? (
+      ) : bill.status === "paid" && step !== "checkout" ? (
         <PaidBill />
       ) : step === "bill" ? (
         <BillStep
@@ -124,7 +125,10 @@ function BillStep({
 }) {
   const { t, pick } = useLocale();
   const { restaurant, has } = useGuest();
-  const { remaining, total, paid } = bill.summary;
+  const { total, paid } = bill.summary;
+  // Whish transfers waiting for the owner's confirmation are not paid twice.
+  const awaiting = bill.summary.awaiting ?? 0;
+  const remaining = roundMoney(Math.max(bill.summary.remaining - awaiting, 0));
   const [people, setPeople] = useState(Math.max(bill.guests, 2));
   const [shares, setShares] = useState(1);
   const [customAmount, setCustomAmount] = useState("");
@@ -190,6 +194,7 @@ function BillStep({
           ) : null}
           <Row label={t("total")} value={total} />
           {paid > 0 ? <Row label={t("paid")} value={-paid} className="text-cedar" /> : null}
+          {awaiting > 0 ? <Row label={t("whishAwaitingRow")} value={-awaiting} className="text-muted" /> : null}
           <div className="flex items-center justify-between pt-1 text-base font-bold">
             <span>{t("leftToPay")}</span>
             <Money value={remaining} rate={restaurant.lbpRate} className="items-end" />
@@ -433,6 +438,7 @@ function CheckoutStep({
   const [cashUsd, setCashUsd] = useState("");
   const [cashLbp, setCashLbp] = useState("");
   const waiter = useWaiter();
+  const [whishStart, setWhishStart] = useState<{ pending: PendingPayment; whish: WhishInstructions } | null>(null);
 
   const tip =
     tipPercent === "custom"
@@ -441,13 +447,17 @@ function CheckoutStep({
   const charge = roundMoney(amount + tip);
   const cash = cashSummary(charge, Number(cashUsd) || 0, Number(cashLbp) || 0, restaurant.lbpRate);
 
+  const manualWhish = method === "whish" && Boolean(restaurant.options.whish?.number);
+
   const pay = async () => {
     setPaying(true);
     setError(null);
     try {
-      // Simulates the time a real payment provider takes to authorize.
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      const result = await api<{ payment: Payment; bill: BillView }>(
+      if (!manualWhish) {
+        // Simulates the time a real payment provider takes to authorize.
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+      }
+      const result = await api<{ payment?: Payment; bill: BillView; pending?: PendingPayment; whish?: WhishInstructions }>(
         `/api/restaurants/${slug}/tables/${table}/bill/payments`,
         {
           method: "POST",
@@ -467,13 +477,21 @@ function CheckoutStep({
         },
       );
       setBill(result.bill);
-      onPaid(result);
+      if (result.pending && result.whish) {
+        setWhishStart({ pending: result.pending, whish: result.whish });
+      } else if (result.payment) {
+        onPaid({ payment: result.payment, bill: result.bill });
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t("somethingWrong"));
     } finally {
       setPaying(false);
     }
   };
+
+  if (whishStart) {
+    return <WhishTableStep start={whishStart} onBack={() => setWhishStart(null)} onPaid={onPaid} />;
+  }
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -552,7 +570,11 @@ function CheckoutStep({
             </button>
           ))}
         </div>
-        {method === "whish" || method === "omt" ? <p className="mt-2 text-xs text-muted">{t("walletPayHint")}</p> : null}
+        {manualWhish ? (
+          <p className="mt-2 text-xs text-muted">{fill(t("whishManualHint"), { number: restaurant.options.whish!.number })}</p>
+        ) : method === "whish" || method === "omt" ? (
+          <p className="mt-2 text-xs text-muted">{t("walletPayHint")}</p>
+        ) : null}
         {method === "cash" ? (
           <Card className="mt-3 space-y-3">
             <p className="text-sm font-semibold">{t("cashGiven")}</p>
@@ -593,6 +615,10 @@ function CheckoutStep({
       <Button className="w-full py-4 text-base" loading={paying} disabled={method === "cash" && cash.missing > 0} onClick={pay}>
         {paying ? (
           t("processing")
+        ) : manualWhish ? (
+          <>
+            {t("payWithWhish")} <bdi dir="ltr">${charge.toFixed(2)}</bdi>
+          </>
         ) : (
           <>
             {t("pay")} <bdi dir="ltr">${charge.toFixed(2)}</bdi>
@@ -603,6 +629,78 @@ function CheckoutStep({
         <ShieldCheck className="size-3.5" />
         {t("demoPayment")}
       </p>
+    </div>
+  );
+}
+
+/**
+ * Whish to the business's own number: the guest sends the money, taps "I've sent it", and waits
+ * here until the owner confirms it from the dashboard. Then it shows the usual thank-you step.
+ */
+function WhishTableStep({
+  start,
+  onBack,
+  onPaid,
+}: {
+  start: { pending: PendingPayment; whish: WhishInstructions };
+  onBack: () => void;
+  onPaid: (result: { payment: Payment; bill: BillView }) => void;
+}) {
+  const { t } = useLocale();
+  const { restaurant, slug, table, setBill } = useGuest();
+  const [pending, setPending] = useState(start.pending);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const paidRef = useRef(onPaid);
+  useEffect(() => {
+    paidRef.current = onPaid;
+  });
+
+  useEffect(() => {
+    if (pending.status !== "awaiting") {
+      return;
+    }
+    const check = async () => {
+      const data = await api<{ pending: PendingPayment }>(`/api/restaurants/${slug}/tables/${table}/bill/pending/${pending.id}`).catch(() => null);
+      if (!data || data.pending.status === "awaiting") {
+        return;
+      }
+      setPending(data.pending);
+      if (data.pending.status === "confirmed") {
+        const { bill } = await api<{ bill: BillView }>(`/api/restaurants/${slug}/tables/${table}/bill`);
+        setBill(bill);
+        const payment = bill.payments.find((candidate) => candidate.id === data.pending.paymentId);
+        if (payment) {
+          paidRef.current({ payment, bill });
+        }
+      }
+    };
+    const interval = window.setInterval(() => void check(), 3000);
+    return () => window.clearInterval(interval);
+  }, [pending.id, pending.status, slug, table, setBill]);
+
+  const markSent = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const data = await api<{ bill: BillView; pending: PendingPayment }>(`/api/restaurants/${slug}/tables/${table}/bill/pending/${pending.id}`, { method: "POST" });
+      setBill(data.bill);
+      setPending(data.pending);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t("somethingWrong"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      <WhishPanel whish={start.whish} state={pending.status} rate={restaurant.lbpRate} busy={busy} error={error} onSent={markSent} />
+      {pending.status === "unsent" || pending.status === "rejected" ? (
+        <Button variant="secondary" className="w-full" onClick={onBack}>
+          {t("chooseAnotherMethod")}
+        </Button>
+      ) : null}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { formatTime, formatUsd } from "@/lib/format";
 import type { TranslationKey } from "@/lib/i18n";
 import type { TableState } from "@/lib/types";
 import { useDashboard } from "./dashboard-shell";
+import { WhishConfirmations } from "./whish-confirmations";
 
 const splitLabels: Record<string, TranslationKey> = {
   full: "payFull",
@@ -41,6 +42,8 @@ export function OverviewScreen() {
         </div>
         <QuickRate key={restaurant.lbpRate} rate={restaurant.lbpRate} />
       </header>
+
+      <WhishConfirmations />
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {tiles.map(({ label, value, icon: Icon, tone }) => (

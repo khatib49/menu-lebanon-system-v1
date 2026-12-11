@@ -46,6 +46,34 @@ function readOptions(entity: Restaurant, value: unknown): VenueOptions {
   if ("googleReviewUrl" in raw) {
     options.googleReviewUrl = readHttpsUrl(raw.googleReviewUrl, "the Google review page");
   }
+  if ("whish" in raw) {
+    if (raw.whish === null || raw.whish === "") {
+      options.whish = undefined;
+    } else {
+      const whish = (raw.whish ?? {}) as Record<string, unknown>;
+      const number = typeof whish.number === "string" ? normalizePhone(whish.number) : null;
+      if (!number) {
+        throw new StoreError("Enter a valid Whish number");
+      }
+      const name = typeof whish.name === "string" ? whish.name.trim().slice(0, 60) || undefined : undefined;
+      options.whish = { number, name, qr: readMediaUrl(whish.qr) };
+    }
+  }
+  if (raw.games !== undefined) {
+    const games = (raw.games ?? {}) as Record<string, unknown>;
+    let stampScore = options.games.stampScore;
+    if ("stampScore" in games) {
+      if (games.stampScore === null || games.stampScore === "" || games.stampScore === 0) {
+        stampScore = undefined;
+      } else {
+        stampScore = Number(games.stampScore);
+        if (!Number.isInteger(stampScore) || stampScore < 5 || stampScore > 500) {
+          throw new StoreError("The winning score must be between 5 and 500");
+        }
+      }
+    }
+    options.games = { enabled: games.enabled === undefined ? options.games.enabled : Boolean(games.enabled), stampScore };
+  }
   if (raw.stampCard !== undefined) {
     const card = raw.stampCard as Record<string, unknown>;
     const needed = card.stampsNeeded === undefined ? options.stampCard.stampsNeeded : Number(card.stampsNeeded);

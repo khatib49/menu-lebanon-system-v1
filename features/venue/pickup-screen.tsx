@@ -1,16 +1,18 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
-import { ShoppingBag, Store } from "lucide-react";
+import { use, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Gamepad2, ShoppingBag, Store } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { DishPhoto } from "@/components/dish-photo";
 import { Button, Card, Money, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { fill } from "@/lib/i18n";
 import { basePrice, defaultOptionIds, unitPriceFor } from "@/lib/menu";
-import type { MenuItem, Order, PublicEntity } from "@/lib/types";
-import { guestName, wallet } from "@/features/guest/device";
-import { Field, SubmitRow, VenueShell, fieldClass } from "./venue-shell";
+import type { MenuItem, Order, PublicEntity, WhishInstructions } from "@/lib/types";
+import { SubmitRow, VenueShell } from "./venue-shell";
+import { TakeawayFields, placeTakeaway, takeawayReady, useTakeawayForm } from "./takeaway";
+import { WhishPanel, type WhishState } from "./whish-panel";
 
 /** Order ahead and pick up at the counter; then follow the order until it is ready. */
 export function PickupScreen({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -36,8 +38,7 @@ export function PickupScreen({ params, searchParams }: { params: Promise<{ slug:
 function PickupOrder({ entity, onPlaced }: { entity: PublicEntity; onPlaced: (orderId: string) => void }) {
   const { t, pick } = useLocale();
   const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [name, setName] = useState(() => guestName.get());
-  const [phone, setPhone] = useState("");
+  const [form, setForm] = useTakeawayForm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const items = entity.items.filter((item) => item.available);
@@ -49,12 +50,12 @@ function PickupOrder({ entity, onPlaced }: { entity: PublicEntity; onPlaced: (or
     setBusy(true);
     setError(null);
     try {
-      const { order } = await api<{ order: Order }>(`/api/restaurants/${entity.slug}/pickup`, {
-        method: "POST",
-        body: { name, phone, lines: chosen.map((item) => ({ itemId: item.id, quantity: quantities[item.id], optionIds: defaultOptionIds(item) })) },
-      });
-      guestName.set(name);
-      wallet.add({ slug: entity.slug, business: entity.name, kind: "pickup", code: order.pickup!.code, label: `${t("pickupOrder")} #${order.number}`, href: `/r/${entity.slug}/pickup?order=${order.id}` });
+      const { order } = await placeTakeaway(
+        entity,
+        chosen.map((item) => ({ itemId: item.id, quantity: quantities[item.id], optionIds: defaultOptionIds(item) })),
+        form,
+        { label: t("pickupOrder") },
+      );
       window.history.replaceState(null, "", `?order=${order.id}`);
       onPlaced(order.id);
     } catch (caught) {
@@ -110,16 +111,8 @@ function PickupOrder({ entity, onPlaced }: { entity: PublicEntity; onPlaced: (or
             </span>
             <Money value={total} rate={entity.lbpRate} className="items-end" />
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label={t("yourName")}>
-              <input value={name} onChange={(event) => setName(event.target.value)} className={fieldClass} />
-            </Field>
-            <Field label={t("phone")}>
-              <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" placeholder="03 123 456" dir="ltr" className={fieldClass} />
-            </Field>
-          </div>
-          <SubmitRow busy={busy} disabled={!name.trim() || !phone.trim()} label={t("placePickupOrder")} error={error} onClick={place} />
-          <p className="text-center text-xs text-muted">{t("payAtCounter")}</p>
+          <TakeawayFields entity={entity} form={form} onChange={setForm} />
+          <SubmitRow busy={busy} disabled={!takeawayReady(form)} label={t("placePickupOrder")} error={error} onClick={place} />
         </Card>
       ) : null}
     </>
@@ -128,19 +121,42 @@ function PickupOrder({ entity, onPlaced }: { entity: PublicEntity; onPlaced: (or
 
 const pickupSteps = ["new", "preparing", "ready", "served"] as const;
 
-function PickupTracker({ entity, orderId, onNew }: { entity: PublicEntity; orderId: string; onNew: () => void }) {
+export function PickupTracker({ entity, orderId, onNew }: { entity: PublicEntity; orderId: string; onNew: () => void }) {
   const { t, pick } = useLocale();
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
+  const [whish, setWhish] = useState<WhishInstructions | undefined>(undefined);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  const load = useCallback(
+    () =>
+      api<{ order: Order; whish?: WhishInstructions }>(`/api/restaurants/${entity.slug}/pickup/${orderId}`)
+        .then((data) => {
+          setOrder(data.order);
+          setWhish(data.whish);
+        })
+        .catch(() => setOrder(null)),
+    [entity.slug, orderId],
+  );
 
   useEffect(() => {
-    const load = () =>
-      api<{ order: Order }>(`/api/restaurants/${entity.slug}/pickup/${orderId}`)
-        .then((data) => setOrder(data.order))
-        .catch(() => setOrder(null));
     void load();
     const interval = window.setInterval(load, 5000);
     return () => window.clearInterval(interval);
-  }, [entity.slug, orderId]);
+  }, [load]);
+
+  const markSent = async () => {
+    setSending(true);
+    setSendError(null);
+    try {
+      const data = await api<{ order: Order }>(`/api/restaurants/${entity.slug}/pickup/${orderId}/whish`, { method: "POST" });
+      setOrder(data.order);
+    } catch (caught) {
+      setSendError(caught instanceof Error ? caught.message : t("somethingWrong"));
+    } finally {
+      setSending(false);
+    }
+  };
 
   if (order === undefined) {
     return null;
@@ -179,9 +195,28 @@ function PickupTracker({ entity, orderId, onNew }: { entity: PublicEntity; order
       ) : null}
       <p className="text-xs text-muted">{order.lines.map((line) => `${line.quantity}× ${pick(line.name)}`).join(" · ")}</p>
       <div className="flex items-center justify-between border-t border-sand pt-3 font-bold">
-        <span>{t("payAtCounter")}</span>
+        <span>{order.payment?.method === "whish" ? t("payWithWhish") : t("payAtCounter")}</span>
         <Money value={order.total} rate={entity.lbpRate} className="items-end" />
       </div>
+      {order.payment?.method === "whish" && whish && order.status !== "cancelled" ? (
+        <WhishPanel
+          whish={whish}
+          state={(order.payment.status === "unpaid" ? "unsent" : order.payment.status) as WhishState}
+          rate={entity.lbpRate}
+          busy={sending}
+          error={sendError}
+          onSent={markSent}
+        />
+      ) : null}
+      {entity.options.games?.enabled && (order.status === "new" || order.status === "preparing") ? (
+        <Link
+          href={`/r/${entity.slug}/play?order=${order.id}`}
+          className="flex items-center justify-center gap-2 rounded-2xl border border-cedar/30 bg-cedar-soft px-4 py-3 font-semibold text-cedar"
+        >
+          <Gamepad2 className="size-5" />
+          {t("playWhileYouWait")}
+        </Link>
+      ) : null}
       <Button variant="secondary" className="w-full" onClick={onNew}>
         {t("newOrder")}
       </Button>

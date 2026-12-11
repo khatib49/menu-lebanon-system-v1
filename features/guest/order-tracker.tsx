@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ChefHat, Clock } from "lucide-react";
+import Link from "next/link";
+import { Check, ChefHat, Clock, Gamepad2 } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Card, cn } from "@/components/ui";
 import { fill, type TranslationKey } from "@/lib/i18n";
@@ -18,11 +19,12 @@ const steps: Array<{ status: OrderStatus; label: TranslationKey }> = [
 /** Live status of the orders this table has sent to the kitchen. */
 export function OrderTracker() {
   const { t } = useLocale();
-  const { orders } = useGuest();
+  const { orders, restaurant, slug, table, preview } = useGuest();
   const visible = orders.filter((order) => order.status !== "cancelled");
   if (visible.length === 0) {
     return null;
   }
+  const waiting = visible.find((order) => order.status === "new" || order.status === "preparing");
 
   return (
     <section className="space-y-3">
@@ -33,6 +35,15 @@ export function OrderTracker() {
       {visible.slice(0, 3).map((order) => (
         <OrderProgress key={order.id} order={order} />
       ))}
+      {waiting && restaurant.options.games?.enabled && !preview ? (
+        <Link
+          href={`/r/${slug}/play?order=${waiting.id}&back=${encodeURIComponent(`/r/${slug}/t/${table}`)}`}
+          className="flex items-center justify-center gap-2 rounded-2xl border border-cedar/30 bg-cedar-soft px-4 py-3 text-sm font-semibold text-cedar"
+        >
+          <Gamepad2 className="size-5" />
+          {t("playWhileYouWait")}
+        </Link>
+      ) : null}
     </section>
   );
 }

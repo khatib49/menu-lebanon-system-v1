@@ -55,6 +55,9 @@ export type AdminOverview = {
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/** Top-level pages: a business's public link (tawla.app/<slug>) cannot take their names. */
+const reservedSlugs = ["admin", "login", "api", "dashboard", "discover", "signup", "wallet", "play", "menu", "help", "about", "terms", "privacy"];
+
 function summarize(store: Store, plans: Plan[], now: Date): EntitySummary {
   const since = now.getTime() - 30 * DAY;
   const recentPayments = store.payments.filter((payment) => new Date(payment.createdAt).getTime() >= since);
@@ -186,7 +189,7 @@ export function createEntity(
   if (slug.length < 3) {
     throw new StoreError("The link name needs at least 3 letters or numbers");
   }
-  if (getPlatform().venues.has(slug) || ["admin", "login", "api"].includes(slug)) {
+  if (getPlatform().venues.has(slug) || reservedSlugs.includes(slug)) {
     throw new StoreError("This link name is taken");
   }
   const plan = readPlan(body.planId);

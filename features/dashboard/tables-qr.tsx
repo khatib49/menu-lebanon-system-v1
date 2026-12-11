@@ -7,6 +7,7 @@ import { Printer } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Button, Card } from "@/components/ui";
 import { useDashboard } from "./dashboard-shell";
+import { MenuLinkCard } from "./menu-link-card";
 
 export function TablesQr() {
   const { t, pick } = useLocale();
@@ -29,6 +30,9 @@ export function TablesQr() {
           <Printer className="size-4" />
           {t("printQr")}
         </Button>
+      </div>
+      <div className="no-print">
+        <MenuLinkCard />
       </div>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4 print:grid-cols-3">
         {Array.from({ length: restaurant.tableCount }, (_, index) => index + 1).map((table) => {

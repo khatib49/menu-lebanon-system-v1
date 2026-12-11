@@ -117,8 +117,15 @@ describe("staff, tips and paying in Lebanon", () => {
     await fails("/staff", { as: null }, 401);
 
     await order(6, [{ itemId: "hummus", quantity: 2 }]);
-    const { payment } = await ok("/tables/6/bill/payments", { method: "POST", body: { splitMode: "full", method: "whish", tip: 2 }, as: null });
+    // The demo business set its own Whish number: the guest sends by hand, the owner confirms.
+    const started = await ok("/tables/6/bill/payments", { method: "POST", body: { splitMode: "full", method: "whish", tip: 2 }, as: null });
+    assert.equal(started.payment, undefined);
+    await ok(`/tables/6/bill/pending/${started.pending.id}`, { method: "POST", as: null });
+    await ok(`/whish/${started.pending.id}`, { method: "POST", body: { decision: "confirm" } });
+    const { bill: paidBill } = await ok("/tables/6/bill", { as: null });
+    const payment = paidBill.payments.at(-1);
     assert.equal(payment.method, "whish");
+    assert.equal(paidBill.status, "paid");
     const { review, googleReviewUrl } = await ok("/tables/6/reviews", { method: "POST", body: { rating: 5, staffRating: 4 }, as: null });
     assert.equal(review.staffRating, 4);
     assert.match(googleReviewUrl, /^https:\/\//, "happy guests are invited to Google");

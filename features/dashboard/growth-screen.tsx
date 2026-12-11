@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Copy, FlaskConical, Gift, Lightbulb, Megaphone, Percent, Plus, Settings2, Stamp, Star, Trash2, Users } from "lucide-react";
+import { Copy, FlaskConical, Gift, Lightbulb, Megaphone, Percent, Plus, Settings2, Smartphone, Stamp, Star, Trash2, Users } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Button, Card, Money, Spinner, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { fill } from "@/lib/i18n";
 import type { FeatureKey, GrowthData, LocalizedText, Promotion, PromotionSuggestion, PromotionTarget, VenueOptions } from "@/lib/types";
 import { useDashboard } from "./dashboard-shell";
-import { BilingualInput, Dialog, ErrorNote, Field, Switch, inputClass } from "./form-kit";
+import { BilingualInput, Dialog, ErrorNote, Field, ImageField, Switch, inputClass } from "./form-kit";
+import { MenuLinkCard } from "./menu-link-card";
 
 const dayKeys = ["daySun", "dayMon", "dayTue", "dayWed", "dayThu", "dayFri", "daySat"] as const;
 
@@ -46,6 +47,7 @@ export function GrowthScreen() {
       {growth === null ? <Spinner /> : null}
       {growth ? (
         <>
+          <MenuLinkCard />
           {has("promotions") ? <Promotions growth={growth} onChange={load} /> : <Locked title={t("promotionsTitle")} />}
           <VenueServices />
           <div className="grid gap-4 lg:grid-cols-2">
@@ -365,7 +367,15 @@ function VenueServices() {
     try {
       await api(`/api/restaurants/${slug}/settings`, {
         method: "PATCH",
-        body: { options: { ...options, whatsapp: options.whatsapp ?? "", googleReviewUrl: options.googleReviewUrl ?? "" } },
+        body: {
+          options: {
+            ...options,
+            whatsapp: options.whatsapp ?? "",
+            googleReviewUrl: options.googleReviewUrl ?? "",
+            whish: options.whish?.number.trim() ? options.whish : "",
+            games: { enabled: options.games?.enabled ?? false, stampScore: options.games?.stampScore ?? null },
+          },
+        },
       });
       await refresh();
       setSaved(true);
@@ -427,6 +437,64 @@ function VenueServices() {
               );
             })}
           </div>
+        </div>
+        <div className="space-y-3 rounded-2xl bg-cream p-4">
+          <p className="flex items-center gap-2 font-semibold">
+            <Smartphone className="size-4 text-cedar" />
+            {t("whishSettings")}
+          </p>
+          <p className="text-xs text-muted">{t("whishSettingsHint")}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t("whishNumber")}>
+              <input
+                value={options.whish?.number ?? ""}
+                onChange={(event) => set({ whish: { ...options.whish, number: event.target.value } })}
+                placeholder="+961 70 000 000"
+                dir="ltr"
+                className={inputClass}
+              />
+            </Field>
+            <Field label={t("whishAccountName")}>
+              <input
+                value={options.whish?.name ?? ""}
+                onChange={(event) => set({ whish: { number: options.whish?.number ?? "", ...options.whish, name: event.target.value } })}
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          <div className="max-w-48">
+            <ImageField
+              slug={slug}
+              value={options.whish?.qr}
+              label={t("whishQr")}
+              aspect="aspect-square"
+              contain
+              onChange={(qr) => set({ whish: { number: options.whish?.number ?? "", ...options.whish, qr } })}
+            />
+          </div>
+        </div>
+        <div className="space-y-3 rounded-2xl bg-cream p-4">
+          <Switch
+            checked={options.games?.enabled ?? false}
+            label={t("gamesSetting")}
+            onChange={(enabled) => set({ games: { ...options.games, enabled } })}
+          />
+          <p className="text-xs text-muted">{t("gamesSettingHint")}</p>
+          <label className="flex flex-wrap items-center gap-2 text-sm">
+            {t("gamesStampScore")}
+            <input
+              type="number"
+              min={5}
+              max={500}
+              value={options.games?.stampScore ?? ""}
+              disabled={!options.games?.enabled || !card.enabled}
+              onChange={(event) => set({ games: { enabled: options.games?.enabled ?? false, stampScore: event.target.value ? Number(event.target.value) : undefined } })}
+              placeholder="—"
+              className={cn(inputClass, "w-24")}
+              dir="ltr"
+            />
+            <span className="text-xs text-muted">{card.enabled ? t("gamesStampScoreHint") : t("gamesNeedStampCard")}</span>
+          </label>
         </div>
         <ErrorNote message={error} />
         <div className="flex items-center gap-3">

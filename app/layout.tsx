@@ -3,6 +3,8 @@ import { LocaleProvider } from "@/components/locale-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  // Absolute links for share previews (the menu link's Open Graph image). Set it to the real domain in production.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: "Tawla · Scan, order & pay at the table",
   description: "QR menu, ordering, bill splitting, tipping and payments for restaurants in Lebanon.",
 };

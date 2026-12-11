@@ -41,6 +41,26 @@ type GuestContextValue = {
 
 const GuestContext = createContext<GuestContextValue | null>(null);
 
+const cartLineKey = (line: Pick<CartLine, "itemId" | "optionIds" | "note">): string =>
+  `${line.itemId}|${[...line.optionIds].sort().join(",")}|${line.note ?? ""}`;
+
+/** Puts dishes chosen elsewhere (the public menu link) in a table's cart, before opening its menu. */
+export function seedTableCart(slug: string, table: number, lines: Array<Omit<CartLine, "key">>): void {
+  const cartKey = `tawla-cart:${slug}:${table}`;
+  const stored = window.sessionStorage.getItem(cartKey);
+  const cart = stored ? (JSON.parse(stored) as CartLine[]) : [];
+  for (const line of lines) {
+    const key = cartLineKey(line);
+    const existing = cart.find((candidate) => candidate.key === key);
+    if (existing) {
+      existing.quantity += line.quantity;
+    } else {
+      cart.push({ ...line, key });
+    }
+  }
+  window.sessionStorage.setItem(cartKey, JSON.stringify(cart));
+}
+
 export function GuestProvider({
   slug,
   table,
@@ -125,7 +145,7 @@ export function GuestProvider({
       basePath: `/r/${slug}/t/${table}`,
       addToCart: (line) =>
         updateCart((lines) => {
-          const key = `${line.itemId}|${[...line.optionIds].sort().join(",")}|${line.note ?? ""}`;
+          const key = cartLineKey(line);
           const existing = lines.find((candidate) => candidate.key === key);
           if (existing) {
             return lines.map((candidate) =>

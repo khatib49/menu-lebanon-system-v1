@@ -1,10 +1,12 @@
 import { ideasDictionary } from "./i18n-ideas";
+import { linkDictionary } from "./i18n-link";
 import { platformDictionary } from "./i18n-platform";
 import type { Locale } from "./types";
 
 const dictionary = {
   ...platformDictionary,
   ...ideasDictionary,
+  ...linkDictionary,
   appName: { ar: "طاولة", en: "Tawla" },
   table: { ar: "طاولة", en: "Table" },
   viewMenu: { ar: "تصفّح المنيو", en: "View the menu" },
