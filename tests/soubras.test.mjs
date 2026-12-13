@@ -32,6 +32,22 @@ describe("Soubra's demo", () => {
     }
   });
 
+  test("six signature dishes have a 3D model for the table view", async () => {
+    const { data } = await call(soubras, { as: null });
+    const entity = data.entity ?? data;
+    const withModel = entity.items.filter((item) => item.model3d);
+    assert.deepEqual(
+      withModel.map((item) => item.id).sort(),
+      ["doughpamine", "franchise", "honey-bunny", "king-slayer", "smokin-honey", "soubras-classic"],
+    );
+    for (const item of withModel) {
+      const response = await fetch(`${base}${item.model3d.glb}`);
+      assert.equal(response.status, 200, item.model3d.glb);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      assert.equal(new TextDecoder().decode(bytes.slice(0, 4)), "glTF", item.model3d.glb);
+    }
+  });
+
   test("a guest orders a large shawarma at an empty table", async () => {
     const result = await call(`${soubras}/tables/9/orders`, {
       method: "POST",

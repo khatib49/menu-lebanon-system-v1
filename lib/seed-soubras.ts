@@ -160,6 +160,13 @@ const rows: Row[] = [
   { id: "laban-ayran", cat: "drinks", ar: "لبن عيران", en: "Laban Ayran", descAr: "", descEn: "", price: 1.5, emoji: "🥛" },
 ];
 
+/**
+ * Dishes with a 3D model for the "view on your table" AR. Each model is built from Soubra's own photo of the
+ * dish with scripts/photo-food-model.py, at the dish's real size. They are photo-based models, not scans: the
+ * front is the real photo, the back mirrors it. A scan of the real dish (30 to 60 photos) would replace them.
+ */
+const models3d = new Set(["soubras-classic", "franchise", "honey-bunny", "king-slayer", "doughpamine", "smokin-honey"]);
+
 export function createSoubrasRestaurant(): Restaurant {
   const items: MenuItem[] = rows.map((row) => ({
     id: row.id,
@@ -171,6 +178,7 @@ export function createSoubrasRestaurant(): Restaurant {
     emoji: row.emoji,
     available: true,
     ...(row.photo ? { photo: { url: row.photo } } : {}),
+    ...(models3d.has(row.id) ? { model3d: { glb: `/models/soubras/${row.id}.glb` } } : {}),
     ...(row.popular ? { popular: true } : {}),
     ...(row.spicy ? { tags: ["spicy" as const] } : {}),
     ...(row.groups ? { modifierGroups: row.groups } : {}),
