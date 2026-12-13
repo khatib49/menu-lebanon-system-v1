@@ -1,0 +1,51 @@
+/**
+ * The Soubra's (Saida) demo: its own menu link, its real menu with sizes, a guest order at an empty table
+ * and the owner's sign-in. Uses table 9 of Soubra's.
+ */
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { base, call, demoPassword, signIn } from "./helpers.mjs";
+
+const soubras = `${base}/api/restaurants/soubras`;
+
+describe("Soubra's demo", () => {
+  test("has its own menu link next to Beit Beirut", async () => {
+    const page = await fetch(`${base}/soubras`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Soubra/);
+    assert.equal((await fetch(`${base}/beit-beirut`)).status, 200);
+  });
+
+  test("serves its real menu with categories, Arabic names and photos", async () => {
+    const { status, data } = await call(soubras, { as: null });
+    assert.equal(status, 200);
+    const entity = data.entity ?? data;
+    assert.equal(entity.name.en, "Soubra's");
+    assert.ok(entity.categories.length >= 12);
+    assert.ok(entity.items.length >= 70);
+    const shawarma = entity.items.find((item) => item.id === "chicken-shawarma");
+    assert.equal(shawarma.name.ar, "شاورما دجاج");
+    assert.deepEqual(shawarma.modifierGroups[0].options.map((option) => option.priceDelta), [0, 2, 3]);
+    for (const item of entity.items) {
+      assert.ok(entity.categories.some((category) => category.id === item.categoryId), item.id);
+      assert.ok(item.name.ar && item.name.en, item.id);
+    }
+  });
+
+  test("a guest orders a large shawarma at an empty table", async () => {
+    const result = await call(`${soubras}/tables/9/orders`, {
+      method: "POST",
+      as: null,
+      body: { lines: [{ itemId: "chicken-shawarma", quantity: 2, optionIds: ["large"] }, { itemId: "soft-drinks", quantity: 2, optionIds: ["pepsi"] }] },
+    });
+    assert.equal(result.status, 200, JSON.stringify(result.data));
+    const placed = result.data.order ?? result.data;
+    assert.equal(placed.total, 2 * 7 + 2 * 1.5);
+  });
+
+  test("the Soubra's owner can sign in", async () => {
+    const cookie = await signIn("/api/auth/login", { email: "owner@soubras.demo", password: demoPassword });
+    const { status } = await call(`${soubras}/dashboard`, { as: cookie });
+    assert.equal(status, 200);
+  });
+});

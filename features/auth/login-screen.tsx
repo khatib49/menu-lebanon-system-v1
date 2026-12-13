@@ -94,7 +94,7 @@ export function LoginScreen({ mode }: { mode: "owner" | "super" }) {
         {mode === "owner" && process.env.NEXT_PUBLIC_SHOW_DEMO_LOGINS !== "false" ? (
           <div className="rounded-2xl bg-sand/50 p-3 text-xs text-muted" dir="ltr">
             <p className="font-semibold text-ink">{t("demoAccounts")}</p>
-            <p>owner@beitbeirut.demo · nour@najmeh.demo · maya@pharmaciehamra.demo</p>
+            <p>owner@beitbeirut.demo · owner@soubras.demo · nour@najmeh.demo · maya@pharmaciehamra.demo</p>
             <p>demo1234</p>
           </div>
         ) : null}

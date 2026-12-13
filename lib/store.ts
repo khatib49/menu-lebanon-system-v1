@@ -3,6 +3,7 @@ import { applyPromotions } from "./promotions";
 import { demoOwnerPassword, hashPassword } from "./password";
 import { accessFor, addDaysIso, addPeriod, createDefaultPlans } from "./platform";
 import { createDemoRestaurant, createSampleEntities } from "./seed";
+import { createSoubrasRestaurant, soubrasReviewComments, soubrasSalesWeights } from "./seed-soubras";
 import type {
   Bill,
   BillDiscount,
@@ -158,10 +159,15 @@ const reviewComments = [
 ];
 
 /** Generates 30 days of served orders, payments and reviews for demo analytics. */
-function seedHistory(store: Store, restaurant: Restaurant): void {
+function seedHistory(
+  store: Store,
+  restaurant: Restaurant,
+  weights: Record<string, number> = salesWeights,
+  comments: string[] = reviewComments,
+): void {
   const random = createRandom(2026);
   const pick = <T,>(list: T[]): T => list[Math.floor(random() * list.length)];
-  const weighted = Object.entries(salesWeights).flatMap(([itemId, weight]) => Array(weight).fill(itemId) as string[]);
+  const weighted = Object.entries(weights).flatMap(([itemId, weight]) => Array(weight).fill(itemId) as string[]);
   const methods: PaymentMethod[] = ["card", "card", "card", "apple_pay", "apple_pay", "google_pay", "wallet"];
   const splitModes: SplitMode[] = ["full", "full", "full", "equal", "equal", "items", "custom"];
   const now = new Date();
@@ -233,7 +239,7 @@ function seedHistory(store: Store, restaurant: Restaurant): void {
           id: newId("rev"),
           table,
           rating,
-          comment: random() < 0.5 ? pick(reviewComments) : undefined,
+          comment: random() < 0.5 ? pick(comments) : undefined,
           createdAt: paidAt.toISOString(),
         });
       }
@@ -364,6 +370,46 @@ function seedStore(): Store {
   return store;
 }
 
+/** Soubra's (Saida) demo: their real menu with a month of sample sales and a few open tables. */
+function seedSoubras(): Store {
+  const restaurant = createSoubrasRestaurant();
+  const now = new Date();
+  const startedAt = addDaysIso(now, -14);
+  const store = createVenue(
+    restaurant,
+    {
+      owner: { name: "Soubra's", email: "owner@soubras.demo" },
+      referralCode: "SOUBRA",
+      subscription: { planId: "premium", cycle: "monthly", status: "trial", startedAt, trialEndsAt: addDaysIso(new Date(startedAt), 30), payments: [] },
+    },
+    { email: "owner@soubras.demo", passwordHash: hashPassword(demoOwnerPassword()) },
+  );
+
+  seedHistory(store, restaurant, soubrasSalesWeights, soubrasReviewComments);
+
+  const openTables: Array<{ table: number; guests: number; status: OrderStatus; order: Array<[string, number]> }> = [
+    { table: 2, guests: 2, status: "served", order: [["big-soubras-beef", 1], ["honey-bunny", 1], ["legendary-cheesy-fries", 1], ["soft-drinks", 2]] },
+    { table: 4, guests: 3, status: "new", order: [["chicken-shawarma", 3], ["fries-box", 2], ["iced-tea", 3]] },
+    { table: 7, guests: 4, status: "preparing", order: [["soubras-duo", 1], ["franchise", 1], ["tawouk-platter", 1], ["wings", 1], ["soft-drinks", 4]] },
+  ];
+  for (const { table, guests, status, order } of openTables) {
+    const bill = createBill(table, guests);
+    store.bills.set(billKey(restaurant.slug, table), bill);
+    const created = createOrder(
+      store,
+      restaurant,
+      bill,
+      order.map(([itemId, quantity]) => ({
+        itemId,
+        quantity,
+        optionIds: defaultOptionIds(restaurant.items.find((item) => item.id === itemId)!),
+      })),
+    );
+    created.status = status;
+  }
+  return store;
+}
+
 function createBill(table: number, guests = 1): Bill {
   return {
     id: newId("bill"),
@@ -380,7 +426,11 @@ function createBill(table: number, guests = 1): Bill {
 export function getPlatform(): Platform {
   if (!globalForStore.__tawlaPlatform) {
     const demo = seedStore();
-    const venues = new Map<string, Store>([[demo.entity.slug, demo]]);
+    const soubras = seedSoubras();
+    const venues = new Map<string, Store>([
+      [demo.entity.slug, demo],
+      [soubras.entity.slug, soubras],
+    ]);
     for (const sample of createSampleEntities(new Date())) {
       venues.set(sample.entity.slug, createVenue(sample.entity, sample.account, { email: sample.account.owner.email, passwordHash: hashPassword(demoOwnerPassword()) }));
     }

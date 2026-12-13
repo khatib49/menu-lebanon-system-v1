@@ -33,6 +33,7 @@ npm run dev                              # http://localhost:3000
 - Mini games: `/r/beit-beirut/play`
 - Guest demo: `/r/beit-beirut/t/3` (tables 3, 5 and 8 start with open bills)
 - Owner dashboard: `/login` → `owner@beitbeirut.demo` / `demo1234`
+- Soubra's (Saida) demo with their real menu: `/soubras`, guest table `/r/soubras/t/2` (tables 2, 4 and 7 start with open bills), owner `owner@soubras.demo` / `demo1234`
 - Super admin: `/admin`
 - Other sample businesses: `najmeh-coffee` (coffee shop, Pro trial), `pharmacie-hamra` (pharmacy, Starter, paid
   monthly; uses "Products" and "Counter"), `furn-el-saha` (bakery, trial ended: menu visible, ordering off). Owners:
