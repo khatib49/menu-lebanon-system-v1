@@ -47,3 +47,16 @@ export function PhotoCredit({ item, className }: { item: Pick<MenuItem, "photo">
     </a>
   );
 }
+
+/** "3D scan: author · licence" line for scans whose licence asks for credit (shown in the 3D view). */
+export function ModelCredit({ item, className }: { item: Pick<MenuItem, "model3d">; className?: string }) {
+  const credit = item.model3d?.credit;
+  if (!credit) {
+    return null;
+  }
+  return (
+    <a href={credit.source} target="_blank" rel="noreferrer" className={cn("block truncate text-[10px] text-muted hover:underline", className)} dir="ltr">
+      3D scan: {credit.author} · {credit.license}
+    </a>
+  );
+}

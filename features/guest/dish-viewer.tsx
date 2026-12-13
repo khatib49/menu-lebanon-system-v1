@@ -3,6 +3,7 @@
 import { basePrice } from "@/lib/menu";
 import { Box, ScanLine, X } from "lucide-react";
 import { DishModel } from "@/components/model-viewer";
+import { ModelCredit } from "@/components/dish-photo";
 import { useLocale } from "@/components/locale-provider";
 import { Money } from "@/components/ui";
 import type { MenuItem } from "@/lib/types";
@@ -57,6 +58,7 @@ export function DishViewer({ item, onClose }: { item: MenuItem; onClose: () => v
             <p className="text-xs text-muted">{t("arHint")}</p>
             <QuickAddButton item={item} />
           </div>
+          <ModelCredit item={item} />
         </div>
       </div>
     </div>

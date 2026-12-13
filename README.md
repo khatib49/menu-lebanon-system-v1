@@ -233,7 +233,9 @@ ingredients, the cart and the table's orders (`lib/assistant.ts`).
 - For burgers and sandwiches, build a real-size model from one side photo of the dish (studio background):
   `python3 scripts/photo-food-model.py photo.png public/models/<id>.glb --shape round --width 0.12`
   (`--shape long` for subs and toasted sandwiches). Needs `pip install pillow numpy opencv-python-headless scipy`.
-  Soubra's burgers and brisket sandwiches in the demo are made this way from their own photos.
+  These photo-made models look smooth up close; a real scan looks far better.
+- Soubra's demo uses real photogrammetry scans of similar dishes (burgers, chicken sandwiches, a shawarma wrap)
+  shared under CC BY 4.0. The 3D view shows each scan's credit; sources are in `public/models/soubras/CREDITS.md`.
 - **AR** ("See it on your table") opens on phones (Android Scene Viewer / WebXR, iPhone Quick Look) once the site is
   served over HTTPS, and places the dish at its real size.
 - Uploads are saved on the server's disk (`.data/media`, see `lib/media.ts`); use object storage when running more

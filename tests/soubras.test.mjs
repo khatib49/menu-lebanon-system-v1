@@ -50,15 +50,18 @@ describe("Soubra's demo", () => {
     }
   });
 
-  test("six signature dishes have a 3D model for the table view", async () => {
+  test("five dishes have a real 3D scan for the table view, each with its credit", async () => {
     const { data } = await call(soubras, { as: null });
     const entity = data.entity ?? data;
     const withModel = entity.items.filter((item) => item.model3d);
     assert.deepEqual(
       withModel.map((item) => item.id).sort(),
-      ["doughpamine", "franchise", "honey-bunny", "king-slayer", "smokin-honey", "soubras-classic"],
+      ["chicken-shawarma", "classic-fried-chicken", "franchise", "honey-bunny", "soubras-classic"],
     );
     for (const item of withModel) {
+      assert.equal(item.model3d.credit?.license, "CC BY 4.0", item.id);
+      assert.match(item.model3d.credit.source, /^https:\/\/sketchfab\.com\/3d-models\//, item.id);
+      assert.ok(item.model3d.credit.author, item.id);
       const response = await fetch(`${base}${item.model3d.glb}`);
       assert.equal(response.status, 200, item.model3d.glb);
       const bytes = new Uint8Array(await response.arrayBuffer());

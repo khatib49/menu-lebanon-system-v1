@@ -25,9 +25,9 @@ export type DishPhoto = { url: string; credit?: MediaCredit };
 /**
  * A real 3D scan of the dish (e.g. Polycam, Luma, KIRI or Apple Object Capture), at real size.
  * `glb` is shown in the browser and Android AR; `usdz` (optional) is used by iPhone AR Quick Look,
- * otherwise the phone converts the GLB itself.
+ * otherwise the phone converts the GLB itself. `credit` is shown in the 3D view when the scan's licence asks for it.
  */
-export type DishModel3d = { glb: string; usdz?: string };
+export type DishModel3d = { glb: string; usdz?: string; credit?: MediaCredit };
 
 export type MenuItem = {
   id: string;

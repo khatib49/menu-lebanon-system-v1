@@ -1,5 +1,5 @@
 import { defaultOptions } from "./platform";
-import type { LocalizedText, MenuItem, ModifierGroup, Restaurant } from "./types";
+import type { LocalizedText, MediaCredit, MenuItem, ModifierGroup, Restaurant } from "./types";
 
 /**
  * Demo of Soubra's (burgers and shawarma, Rafic Hariri street, Saida), made to show the owner the app with
@@ -161,11 +161,27 @@ const rows: Row[] = [
 ];
 
 /**
- * Dishes with a 3D model for the "view on your table" AR. Each model is built from Soubra's own photo of the
- * dish with scripts/photo-food-model.py, at the dish's real size. They are photo-based models, not scans: the
- * front is the real photo, the back mirrors it. A scan of the real dish (30 to 60 photos) would replace them.
+ * Dishes with a 3D model for the "view on your table" AR. Each is a real photogrammetry scan of a similar dish
+ * (not Soubra's own food), shared on Sketchfab under CC BY 4.0, so the 3D view shows its credit. The scans were
+ * reduced for phones and resized to real plate size; public/models/soubras/CREDITS.md lists each source. A scan
+ * of Soubra's own dishes (30 to 60 phone photos each, e.g. with Polycam or KIRI) would replace them one for one.
  */
-const models3d = new Set(["soubras-classic", "franchise", "honey-bunny", "king-slayer", "doughpamine", "smokin-honey"]);
+const CC_BY = "CC BY 4.0";
+const models3d: Record<string, MediaCredit> = {
+  "soubras-classic": {
+    author: "Cheap Objects",
+    license: CC_BY,
+    source: "https://sketchfab.com/3d-models/mcdonalds-double-cheeseburger-3fc5d6128b6347f39230a09217263551",
+  },
+  franchise: { author: "Cheap Objects", license: CC_BY, source: "https://sketchfab.com/3d-models/mcdonalds-big-mac-9113065f96c244d299462e5ee72ec9f1" },
+  "honey-bunny": {
+    author: "kalilbalech",
+    license: CC_BY,
+    source: "https://sketchfab.com/3d-models/chicken-burger-gltf-25f79275af894cb7bf39331be54bf3b1",
+  },
+  "classic-fried-chicken": { author: "Spenser C Dickerson", license: CC_BY, source: "https://sketchfab.com/3d-models/chicken-sandwich-206269c3186c48ababd247d017a9fca6" },
+  "chicken-shawarma": { author: "MaxNeru", license: CC_BY, source: "https://sketchfab.com/3d-models/shawarma-02e78713983d40859ae8a0c0a90781f8" },
+};
 
 export function createSoubrasRestaurant(): Restaurant {
   const items: MenuItem[] = rows.map((row) => ({
@@ -178,7 +194,7 @@ export function createSoubrasRestaurant(): Restaurant {
     emoji: row.emoji,
     available: true,
     ...(row.photo ? { photo: { url: row.photo } } : {}),
-    ...(models3d.has(row.id) ? { model3d: { glb: `/models/soubras/${row.id}.glb` } } : {}),
+    ...(models3d[row.id] ? { model3d: { glb: `/models/soubras/${row.id}.glb`, credit: models3d[row.id] } } : {}),
     ...(row.popular ? { popular: true } : {}),
     ...(row.spicy ? { tags: ["spicy" as const] } : {}),
     ...(row.groups ? { modifierGroups: row.groups } : {}),
