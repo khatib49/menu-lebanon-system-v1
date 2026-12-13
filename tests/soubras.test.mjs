@@ -32,6 +32,24 @@ describe("Soubra's demo", () => {
     }
   });
 
+  test("photos from the menu site are served by the app, since that site blocks them elsewhere", async () => {
+    const { data } = await call(soubras, { as: null });
+    const entity = data.entity ?? data;
+    const urls = [
+      entity.brand?.logo,
+      ...entity.categories.map((category) => category.banner),
+      ...entity.items.map((item) => item.photo?.url),
+    ].filter(Boolean);
+    assert.ok(!urls.some((url) => url.includes("gravitymenu")), "no photo loads from the menu site");
+    const local = [...new Set(urls.filter((url) => url.startsWith("/images/soubras/")))];
+    assert.equal(local.length, 5);
+    for (const url of local) {
+      const response = await fetch(`${base}${url}`);
+      assert.equal(response.status, 200, url);
+      assert.match(response.headers.get("content-type") ?? "", /image\/jpeg/, url);
+    }
+  });
+
   test("six signature dishes have a 3D model for the table view", async () => {
     const { data } = await call(soubras, { as: null });
     const entity = data.entity ?? data;

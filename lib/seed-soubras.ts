@@ -5,13 +5,13 @@ import type { LocalizedText, MenuItem, ModifierGroup, Restaurant } from "./types
  * Demo of Soubra's (burgers and shawarma, Rafic Hariri street, Saida), made to show the owner the app with
  * their own menu. Names, descriptions and USD prices come from their public online menus (soubras.com/menu and
  * soubras.gravitymenu.site, read Dec 2026). Arabic names they publish are used as written; the others are our
- * translation. Photos are the restaurant's own, loaded from their sites for this private demo only.
+ * translation. Photos are the restaurant's own, for this private demo only: most load from soubras.com, and the ones from their
+ * menu site are copied into public/images/soubras because that site blocks images shown on other sites.
  * No WhatsApp, Whish or review link is set, so nothing in the demo can reach the real restaurant.
  */
 export const SOUBRAS_SLUG = "soubras";
 
 const SITE = "https://soubras.com/assets/media/menu/";
-const GRAVITY = "https://soubras.gravitymenu.site/wp-content/uploads/";
 
 const choice = (id: string, name: LocalizedText, options: Array<[id: string, ar: string, en: string, priceDelta?: number]>): ModifierGroup => ({
   id,
@@ -62,9 +62,9 @@ const rows: Row[] = [
   { id: "big-soubras-chicken", cat: "big-meals", ar: "بيغ سوبرا دجاج", en: "Big Soubra's Chicken", descAr: "قطعتين دجاج مقلي، مايونيز، خس وشيدر، مع بطاطا وصلصة ومشروب غازي", descEn: "Two fried chicken patties, mayo, lettuce and cheddar, with fries, a dip and a soft drink", price: 10, emoji: "🍔", photo: `${SITE}big-soubras-chicken.webp` },
 
   // Brisket (new on their menu, Dec 2026)
-  { id: "doughpamine", cat: "brisket", ar: "دوبامين (ساوردو)", en: "Doughpamine (sourdough)", descAr: "بريسكت أنغوس MB3+، ديجونيز، بروفولون، بصل مخلل وتشيميتشوري", descEn: "MB3+ Angus brisket, Dijonnaise, provolone, pickled onions and chimichurri", price: 15, emoji: "🥪", photo: `${GRAVITY}2026/12/brisket-2-1000x750.png` },
-  { id: "smokin-honey", cat: "brisket", ar: "سموكن هني (تشاباتا)", en: "Smokin' Honey (ciabatta)", descAr: "بريسكت أنغوس MB3+، هني مسترد، بروفولون وبصل مخلل", descEn: "MB3+ Angus brisket, honey mustard, provolone and pickled onion", price: 15, emoji: "🥪", photo: `${GRAVITY}2026/12/brisket-3-1000x750.png` },
-  { id: "king-slayer", cat: "brisket", ar: "كينغ سلاير (برغر)", en: "King Slayer (burger)", descAr: "بريسكت أنغوس MB3+، كيلر صوص، كبيس، بيكون وتشيبس", descEn: "MB3+ Angus brisket, killer sauce, dill pickles, bacon and golden chips", price: 15, emoji: "🍔", photo: `${GRAVITY}2026/12/brisket-1000x750.png` },
+  { id: "doughpamine", cat: "brisket", ar: "دوبامين (ساوردو)", en: "Doughpamine (sourdough)", descAr: "بريسكت أنغوس MB3+، ديجونيز، بروفولون، بصل مخلل وتشيميتشوري", descEn: "MB3+ Angus brisket, Dijonnaise, provolone, pickled onions and chimichurri", price: 15, emoji: "🥪", photo: "/images/soubras/doughpamine.jpg" },
+  { id: "smokin-honey", cat: "brisket", ar: "سموكن هني (تشاباتا)", en: "Smokin' Honey (ciabatta)", descAr: "بريسكت أنغوس MB3+، هني مسترد، بروفولون وبصل مخلل", descEn: "MB3+ Angus brisket, honey mustard, provolone and pickled onion", price: 15, emoji: "🥪", photo: "/images/soubras/smokin-honey.jpg" },
+  { id: "king-slayer", cat: "brisket", ar: "كينغ سلاير (برغر)", en: "King Slayer (burger)", descAr: "بريسكت أنغوس MB3+، كيلر صوص، كبيس، بيكون وتشيبس", descEn: "MB3+ Angus brisket, killer sauce, dill pickles, bacon and golden chips", price: 15, emoji: "🍔", photo: "/images/soubras/king-slayer.jpg" },
 
   // Beef burgers
   { id: "lebanese-burger", cat: "beef-burgers", ar: "برجر لبناني", en: "Lebanese Burger", descAr: "لحمة ١٤٠غ، كول سلو، بطاطا، كبيس وكاتشب", descEn: "140g beef patty, coleslaw, fries, pickles and ketchup", price: 7.5, emoji: "🍔", photo: `${SITE}lebanese-burger.webp` },
@@ -133,7 +133,7 @@ const rows: Row[] = [
 
   // Platters
   { id: "tawouk-platter", cat: "platters", ar: "صحن طاووق", en: "Tawouk Platter", descAr: "٣٠٠غ طاووق عالفحم، ثوم، كبيس، كول سلو وبطاطا", descEn: "300g char-grilled tawouk, garlic, pickles, coleslaw and fries", price: 15, emoji: "🍽️", photo: `${SITE}tawouk-platter.webp` },
-  { id: "majesty-steak", cat: "platters", ar: "ماجستي ستيك سوبرا", en: "Soubra's Majesty Steak", descAr: "٢٥٠غ بلاك أنغوس أسترالي MB2+، سلطة، بطاطا وصلصة ستيك", descEn: "250g MB2+ Australian Black Angus, side salad, fries and steak sauce", price: 25, emoji: "🥩", photo: `${GRAVITY}2024/03/Soubras-Majesty-Platter-copy.jpg` },
+  { id: "majesty-steak", cat: "platters", ar: "ماجستي ستيك سوبرا", en: "Soubra's Majesty Steak", descAr: "٢٥٠غ بلاك أنغوس أسترالي MB2+، سلطة، بطاطا وصلصة ستيك", descEn: "250g MB2+ Australian Black Angus, side salad, fries and steak sauce", price: 25, emoji: "🥩", photo: "/images/soubras/majesty-steak.jpg" },
   { id: "entrecote", cat: "platters", ar: "ستيك انتركوت", en: "Entrecôte Steak", descAr: "٢٥٠غ انتركوت، سلطة، بطاطا وصلصة ستيك", descEn: "250g entrecôte, side salad, fries and steak sauce", price: 20, emoji: "🥩", photo: `${SITE}entrecote-steak.webp` },
   { id: "fish-and-chips", cat: "platters", ar: "فيش أند تشيبس", en: "Fish and Chips", descAr: "قطعتين سمك مقلي، صلصة تارتار، بطاطا وكول سلو", descEn: "Two fried fish fillets, tartar sauce, fries and coleslaw", price: 13, emoji: "🐟", photo: `${SITE}fish-and-chips.webp` },
   { id: "crispy-platter", cat: "platters", ar: "صحن كريسبي", en: "Crispy Platter", descAr: "٦ قطع كريسبي، بطاطا، صلصة، كبيس وكول سلو", descEn: "6 crispy strips, fries, a dip, pickles and coleslaw", price: 13, emoji: "🍗", photo: `${SITE}crispy-platter.webp` },
@@ -188,7 +188,7 @@ export function createSoubrasRestaurant(): Restaurant {
     slug: SOUBRAS_SLUG,
     type: "restaurant",
     brand: {
-      logo: `${GRAVITY}2022/11/Soubras-Logo-512x512.jpg`,
+      logo: "/images/soubras/logo.jpg",
       cover: `${SITE}big-soubras-beef.webp`,
       primary: "#16170f",
       accent: "#e3a21a",
@@ -214,7 +214,7 @@ export function createSoubrasRestaurant(): Restaurant {
     },
     categories: [
       { id: "big-meals", name: { ar: "وجبات بيغ سوبرا", en: "Big Soubra's meals" }, tagline: { ar: "الوجبة الكاملة", en: "The full meal" }, banner: `${SITE}soubras-duo.webp` },
-      { id: "brisket", name: { ar: "بريسكت", en: "Brisket" }, tagline: { ar: "جديد", en: "New" }, banner: `${GRAVITY}2026/12/brisket-1000x750.png` },
+      { id: "brisket", name: { ar: "بريسكت", en: "Brisket" }, tagline: { ar: "جديد", en: "New" }, banner: "/images/soubras/king-slayer.jpg" },
       { id: "beef-burgers", name: { ar: "برغر لحمة", en: "Beef burgers" }, tagline: { ar: "١٤٠غ لحمة", en: "140g beef patties" }, banner: `${SITE}franchise.webp` },
       { id: "fried-chicken", name: { ar: "دجاج مقلي", en: "Fried chicken" }, tagline: { ar: "مقرمش", en: "Crispy" }, banner: `${SITE}honey-bunny.webp` },
       { id: "grilled-chicken", name: { ar: "برغر دجاج مشوي", en: "Grilled chicken burgers" }, banner: `${SITE}classic-grilled-chicken.webp` },
