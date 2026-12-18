@@ -1,7 +1,9 @@
-# Render Blueprint: one free web service running the Next.js server.
-# The app keeps its data in memory (lib/store.ts), so it must run as ONE long-lived Node process.
-# On the free plan the service sleeps after 15 minutes without visitors; waking it takes about a minute
-# and starts again from the demo data (orders, edits and uploads made before are gone).
+# Render Blueprint: one web service running the Next.js server.
+# The app works on its data in memory (lib/store.ts), so it must run as ONE long-lived Node process (never scale it
+# to more than one instance). With DATABASE_URL set it saves every change to Supabase (lib/persistence.ts), so data
+# survives sleeps, restarts and deploys; without it, every restart starts again from the demo data.
+# On the free plan the service sleeps after 15 minutes without visitors and takes about a minute to wake.
+# See DEPLOY.md for the Supabase setup and the paid plan that never sleeps.
 services:
   - type: web
     name: tawla-menu
@@ -24,4 +26,14 @@ services:
       - key: SUPER_ADMIN_PASSWORD
         sync: false
       - key: ANTHROPIC_API_KEY
+        sync: false
+      # Supabase (see DEPLOY.md). Leave all three empty to keep the old in-memory behaviour.
+      # Session pooler connection string: postgresql://postgres.<project>:<password>@<region>.pooler.supabase.com:5432/postgres
+      - key: DATABASE_URL
+        sync: false
+      # Project URL, such as https://<project>.supabase.co
+      - key: SUPABASE_URL
+        sync: false
+      # The secret (service_role) key. Server only: never put it in a NEXT_PUBLIC_ variable.
+      - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false

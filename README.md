@@ -182,11 +182,21 @@ it can claim one loyalty stamp per order.
 ## Tests
 
 The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules) drive a running server through ordering, the kitchen, every way to pay,
-reward codes, table service, uploads, the AI endpoints and every page. Data is kept in memory, so test a fresh server:
+reward codes, table service, uploads, the AI endpoints and every page. Without `DATABASE_URL` data is kept in memory, so test a fresh server:
 
 ```bash
 npm run build && SUPER_ADMIN_PASSWORD=test npm start   # terminal 1
 SUPER_ADMIN_PASSWORD=test npm test                     # terminal 2 (BASE_URL=http://localhost:3000 by default)
+```
+
+The same tests pass against a server that saves to Postgres (start it with `DATABASE_URL` set to an empty database).
+`tests/persistence.mjs` checks the saving itself: it starts its own servers, crashes one, and checks that orders, menu
+edits, uploads (through a stand-in for Supabase Storage) and sign-ups are still there. It **empties** the database it is
+given, so use a throwaway one:
+
+```bash
+npm run build
+TAWLA_TEST_DATABASE_URL=postgres://user:password@localhost:5432/tawla_test npm run test:persistence
 ```
 
 ## Customer retention
@@ -238,8 +248,8 @@ ingredients, the cart and the table's orders (`lib/assistant.ts`).
   shared under CC BY 4.0. The 3D view shows each scan's credit; sources are in `public/models/soubras/CREDITS.md`.
 - **AR** ("See it on your table") opens on phones (Android Scene Viewer / WebXR, iPhone Quick Look) once the site is
   served over HTTPS, and places the dish at its real size.
-- Uploads are saved on the server's disk (`.data/media`, see `lib/media.ts`); use object storage when running more
-  than one server.
+- Uploads go to a private Supabase Storage bucket when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set, and to
+  the server's disk (`.data/media`) otherwise; the app serves both through `/api/media/<name>` (see `lib/media.ts`).
 
 ## Stack
 
@@ -247,8 +257,12 @@ Next.js (App Router) + React + TypeScript + Tailwind CSS. The API routes live in
 
 ## v1 limitations
 
-- Data is kept **in memory** (`lib/store.ts`) and resets when the server restarts. Replace the store with a real
-  database or backend before going to production.
+- The app works on its data **in memory** (`lib/store.ts`). With `DATABASE_URL` set, `lib/persistence.ts` loads it
+  from Postgres (Supabase) on start and saves each business as one JSON document after every change, so it survives
+  restarts and deploys; without it, data resets on restart. This is step 1 of the database move: only **one server**
+  may run at a time, a change made in the few seconds while a deploy swaps servers can be lost, and saving slows down
+  as a business builds up months of orders. Step 2 moves orders, bills, payments, customers and menus into tables of
+  their own.
 - Payments are **simulated**: no card, Whish or OMT payment is charged, and gift cards are "paid" the same way.
   A payment provider still has to be connected. Cash is recorded as the guest declares it.
 - WhatsApp messages are **wa.me links** that open WhatsApp with the text ready: the owner (or guest) still taps
