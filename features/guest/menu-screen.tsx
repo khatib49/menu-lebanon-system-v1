@@ -60,8 +60,15 @@ function hotOffers(items: MenuItem[]): MenuItem[] {
 /** What the menu pages share: the item sheet, the 3D viewer, the cart bar and sheet, and the assistant. */
 function MenuFrame({ children }: { children: ReactNode }) {
   const { t } = useLocale();
-  const { cart, has, preview } = useGuest();
-  const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
+  const { cart, has, preview, restaurant } = useGuest();
+  // A dish opened from the home screen (`?item=`): show its sheet straight away.
+  const [selectedItem, setSelectedItem] = useState<MenuItem | null>(() => {
+    if (typeof window === "undefined") {
+      return null;
+    }
+    const id = new URLSearchParams(window.location.search).get("item");
+    return id ? (restaurant.items.find((item) => item.id === id && item.available) ?? null) : null;
+  });
   const [viewerItem, setViewerItem] = useState<MenuItem | null>(null);
   // Coming from the public menu link with dishes already chosen: open the cart straight away.
   const [cartOpen, setCartOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("cart") === "1" && cart.length > 0);

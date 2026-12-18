@@ -405,6 +405,29 @@ describe("brand", () => {
     await ok("/brand", { method: "PUT", body: { ...before, logo: before.logo ?? null, cover: before.cover ?? null } });
   });
 
+  test("the owner picks the opening screen's dishes and speciality; a cut-out photo goes on a dish", async () => {
+    const before = (await ok("", { as: null })).brand;
+    await fails("/brand", { method: "PUT", body: { showcase: { itemIds: ["no-such-dish"] } } });
+    await fails("/brand", { method: "PUT", body: { showcase: { itemIds: [], signatureId: "no-such-dish" } } });
+    const menu = (await ok("", { as: null })).items;
+    await fails("/brand", { method: "PUT", body: { showcase: { itemIds: menu.slice(0, 9).map((item) => item.id) } } });
+    const itemIds = menu.slice(0, 4).map((item) => item.id);
+    const brand = await ok("/brand", { method: "PUT", body: { showcase: { itemIds, signatureId: itemIds[0] } } });
+    assert.deepEqual(brand.showcase, { itemIds, signatureId: itemIds[0] });
+    assert.deepEqual((await ok("", { as: null })).brand.showcase, brand.showcase);
+
+    const dish = itemIds[1];
+    await fails(`/menu/items/${dish}`, { method: "PATCH", body: { cutout: "javascript:alert(1)" } });
+    await fails(`/menu/items/${dish}`, { method: "PATCH", body: { cutout: "/images/../secret.png" } });
+    const withCutout = await ok(`/menu/items/${dish}`, { method: "PATCH", body: { cutout: "/images/soubras/cutouts/fries-box.png" } });
+    assert.equal((withCutout.item ?? withCutout).cutout, "/images/soubras/cutouts/fries-box.png");
+    await ok(`/menu/items/${dish}`, { method: "PATCH", body: { cutout: null } });
+    assert.equal((await ok("", { as: null })).items.find((item) => item.id === dish).cutout, undefined);
+
+    await ok("/brand", { method: "PUT", body: { showcase: before.showcase ?? null } });
+    assert.equal((await ok("", { as: null })).brand.showcase, before.showcase);
+  });
+
   test("the design helper suggests a readable palette, with or without the AI", async () => {
     const suggestion = await ok("/brand/suggest", { method: "POST", body: { locale: "en", colors: ["#f5d76e", "#2b6cb0", "#ffffff"] } });
     for (const key of ["primary", "accent", "surface"]) {

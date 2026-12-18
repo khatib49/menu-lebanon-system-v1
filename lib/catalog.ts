@@ -1,7 +1,8 @@
 import { normalizePhone } from "./rewards";
 import { notifyBackInStock } from "./shop";
 import { getRestaurant, getStore, newId, requireFeature, roundMoney, StoreError } from "./store";
-import type { Allergen, Brand, BrandFont, LocalizedText, MenuCategory, MenuItem, Restaurant, TakeawaySettings, VenueOptions } from "./types";
+import { SHOWCASE_MAX } from "./showcase";
+import type { Allergen, Brand, BrandFont, BrandShowcase, LocalizedText, MenuCategory, MenuItem, Restaurant, TakeawaySettings, VenueOptions } from "./types";
 import { isClockTime, takeawaySettings } from "./takeaway-rules";
 
 /**
@@ -169,7 +170,12 @@ export function readMediaUrl(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 500) {
     throw new StoreError("Invalid image link");
   }
-  if (/^\/(api\/media|photos|models)\/[\w.-]+$/.test(value) || /^https:\/\/[^\s"'<>]+$/.test(value)) {
+  if (
+    /^\/(api\/media|photos|models)\/[\w.-]+$/.test(value) ||
+    // Images bundled with a demo, e.g. /images/soubras/logo.jpg or /images/soubras/cutouts/franchise.png.
+    /^\/images\/(?:[\w-]+\/){1,2}[\w-]+\.(?:jpg|jpeg|png|webp)$/.test(value) ||
+    /^https:\/\/[^\s"'<>]+$/.test(value)
+  ) {
     return value;
   }
   throw new StoreError("Invalid image link");
@@ -249,8 +255,39 @@ export function updateBrand(slug: string, body: Record<string, unknown>): Brand 
     }
     brand.font = body.font as BrandFont;
   }
+  if ("showcase" in body) {
+    brand.showcase = readShowcase(entity, body.showcase);
+  }
   entity.brand = brand;
   return brand;
+}
+
+/** The opening screen's dishes: up to 8 of the menu's own items, and a speciality that is one of its items. */
+function readShowcase(entity: Restaurant, value: unknown): BrandShowcase | undefined {
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new StoreError("Choose the dishes for the opening screen");
+  }
+  const raw = value as { itemIds?: unknown; signatureId?: unknown };
+  const ids = Array.isArray(raw.itemIds) ? raw.itemIds : [];
+  const known = (id: unknown): id is string => typeof id === "string" && entity.items.some((item) => item.id === id);
+  if (!ids.every(known)) {
+    throw new StoreError("The opening screen can only show dishes from the menu");
+  }
+  const itemIds = [...new Set(ids)];
+  if (itemIds.length > SHOWCASE_MAX) {
+    throw new StoreError(`Choose up to ${SHOWCASE_MAX} dishes for the opening screen`);
+  }
+  const signatureId = raw.signatureId === null || raw.signatureId === undefined || raw.signatureId === "" ? undefined : raw.signatureId;
+  if (signatureId !== undefined && !known(signatureId)) {
+    throw new StoreError("The speciality of the house must be a dish from the menu");
+  }
+  if (!itemIds.length && !signatureId) {
+    return undefined;
+  }
+  return { itemIds, ...(signatureId ? { signatureId } : {}) };
 }
 
 function readCategory(body: Record<string, unknown>, current?: MenuCategory): Omit<MenuCategory, "id"> {
@@ -346,6 +383,9 @@ function applyItemFields(entity: Restaurant, item: MenuItem, body: Record<string
   if ("photoB" in body) {
     const url = readMediaUrl(body.photoB);
     item.photoB = url ? { url } : undefined;
+  }
+  if ("cutout" in body) {
+    item.cutout = readMediaUrl(body.cutout);
   }
   if (body.allergens !== undefined) {
     item.allergens = Array.isArray(body.allergens) ? allergens.filter((allergen) => (body.allergens as unknown[]).includes(allergen)) : [];
@@ -444,5 +484,11 @@ export function deleteItem(slug: string, itemId: string): { deleted: true } {
   entity.items = entity.items
     .filter((item) => item.id !== itemId)
     .map((item) => (item.comboItemIds?.includes(itemId) ? { ...item, comboItemIds: item.comboItemIds.filter((id) => id !== itemId) } : item));
+  const showcase = entity.brand.showcase;
+  if (showcase && (showcase.itemIds.includes(itemId) || showcase.signatureId === itemId)) {
+    const itemIds = showcase.itemIds.filter((id) => id !== itemId);
+    const signatureId = showcase.signatureId === itemId ? undefined : showcase.signatureId;
+    entity.brand = { ...entity.brand, showcase: itemIds.length || signatureId ? { itemIds, ...(signatureId ? { signatureId } : {}) } : undefined };
+  }
   return { deleted: true };
 }

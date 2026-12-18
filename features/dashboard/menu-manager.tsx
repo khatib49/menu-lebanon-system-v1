@@ -218,6 +218,7 @@ function ItemDialog({ item, categoryId, onClose }: { item?: MenuItem; categoryId
     popular: item?.popular ?? false,
     tags: item?.tags ?? [],
     photo: item?.photo?.url,
+    cutout: item?.cutout,
     photoB: item?.photoB?.url,
     allergens: item?.allergens ?? ([] as Allergen[]),
     story: item?.story ?? blankText(),
@@ -259,6 +260,7 @@ function ItemDialog({ item, categoryId, onClose }: { item?: MenuItem; categoryId
     popular: draft.popular,
     tags: draft.tags,
     photo: draft.photo ?? null,
+    cutout: draft.cutout ?? null,
     photoB: draft.photoB ?? null,
     allergens: draft.allergens,
     story: draft.story,
@@ -392,7 +394,7 @@ function ItemDialog({ item, categoryId, onClose }: { item?: MenuItem; categoryId
         </div>
       </fieldset>
 
-      <details className="rounded-2xl border border-sand bg-white px-4 py-3" open={Boolean(item?.story || item?.videoUrl || item?.barcode || item?.comboItemIds?.length || item?.photoB)}>
+      <details className="rounded-2xl border border-sand bg-white px-4 py-3" open={Boolean(item?.story || item?.videoUrl || item?.barcode || item?.comboItemIds?.length || item?.photoB || item?.cutout)}>
         <summary className="cursor-pointer text-sm font-semibold">{t("moreDetails")}</summary>
         <div className="space-y-4 pt-4">
           <BilingualInput label={t("chefStory")} value={draft.story} onChange={(value) => set("story", value)} multiline maxLength={600} />
@@ -432,6 +434,8 @@ function ItemDialog({ item, categoryId, onClose }: { item?: MenuItem; categoryId
           <div className="grid gap-4 sm:grid-cols-[12rem_1fr] sm:items-center">
             <ImageField slug={slug} label={t("photoBLabel")} value={draft.photoB} onChange={(value) => set("photoB", value)} aspect="aspect-square" />
             <p className="text-xs text-muted">{t("photoBHint")}</p>
+            <ImageField slug={slug} label={t("cutoutPhoto")} value={draft.cutout} onChange={(value) => set("cutout", value)} aspect="aspect-square" contain />
+            <p className="text-xs text-muted">{t("cutoutHint")}</p>
           </div>
         </div>
       </details>

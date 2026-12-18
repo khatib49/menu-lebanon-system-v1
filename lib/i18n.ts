@@ -1,5 +1,6 @@
 import { ideasDictionary } from "./i18n-ideas";
 import { linkDictionary } from "./i18n-link";
+import { openingDictionary } from "./i18n-opening";
 import { uxDictionary } from "./i18n-ux";
 import { platformDictionary } from "./i18n-platform";
 import type { Locale } from "./types";
@@ -9,6 +10,7 @@ const dictionary = {
   ...ideasDictionary,
   ...linkDictionary,
   ...uxDictionary,
+  ...openingDictionary,
   appName: { ar: "طاولة", en: "Tawla" },
   table: { ar: "طاولة", en: "Table" },
   viewMenu: { ar: "تصفّح المنيو", en: "View the menu" },

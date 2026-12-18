@@ -8,7 +8,9 @@ import { api } from "@/lib/api-client";
 import type { BrandSuggestion } from "@/lib/brand-ai";
 import { fontStacks } from "@/lib/brand-style";
 import { contrast, darkenForWhiteText, rgbToHex } from "@/lib/color";
-import type { Brand, BrandFont, LocalizedText } from "@/lib/types";
+import { fill } from "@/lib/i18n";
+import { SHOWCASE_MAX, SHOWCASE_MIN } from "@/lib/showcase";
+import type { Brand, BrandFont, BrandShowcase, LocalizedText, MenuItem } from "@/lib/types";
 import { useDashboard } from "./dashboard-shell";
 import { ErrorNote, ImageField, inputClass } from "./form-kit";
 
@@ -139,7 +141,7 @@ export function BrandScreen() {
     setError(null);
     setMessage(null);
     try {
-      const body: Record<string, unknown> = { logo: draft.logo ?? null };
+      const body: Record<string, unknown> = { logo: draft.logo ?? null, showcase: draft.showcase ?? null };
       if (canStyle) {
         Object.assign(body, { cover: draft.cover ?? null, primary: draft.primary, accent: draft.accent, surface: draft.surface, font: draft.font });
       }
@@ -211,6 +213,8 @@ export function BrandScreen() {
               {suggestion ? <SuggestionCard suggestion={suggestion} onApply={() => setDraft((current) => ({ ...current, primary: suggestion.primary, accent: suggestion.accent, surface: suggestion.surface, font: suggestion.font }))} /> : null}
             </div>
           </Card>
+
+          <ShowcaseCard items={restaurant.items} value={draft.showcase} onChange={(showcase) => set("showcase", showcase)} />
 
           <Card className={cn("space-y-5", !canStyle && "opacity-70")}>
             {!canStyle ? (
@@ -287,7 +291,7 @@ export function BrandScreen() {
             <iframe
               ref={frame}
               title={t("livePreview")}
-              src={`/r/${slug}/t/1/menu?preview=1`}
+              src={`/r/${slug}/t/1?preview=1`}
               onLoad={sendPreview}
               className="h-[640px] w-full rounded-[1.8rem] bg-white"
             />
@@ -295,6 +299,86 @@ export function BrandScreen() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The guest's opening screen: which dishes turn around the logo, and the speciality of the house. */
+function ShowcaseCard({ items, value, onChange }: { items: MenuItem[]; value?: BrandShowcase; onChange: (value: BrandShowcase | undefined) => void }) {
+  const { t, pick } = useLocale();
+  const chosen = value?.itemIds ?? [];
+  const withImage = items.filter((item) => item.cutout || item.photo);
+  // Cut-outs first: they are made for the ring.
+  const choices = [...withImage].sort((a, b) => Number(Boolean(b.cutout)) - Number(Boolean(a.cutout)));
+  const update = (itemIds: string[], signatureId = value?.signatureId) =>
+    onChange(itemIds.length || signatureId ? { itemIds, ...(signatureId ? { signatureId } : {}) } : undefined);
+  const toggle = (id: string) => {
+    if (chosen.includes(id)) {
+      update(chosen.filter((other) => other !== id));
+    } else if (chosen.length < SHOWCASE_MAX) {
+      update([...chosen, id]);
+    }
+  };
+
+  return (
+    <Card className="space-y-4">
+      <div>
+        <p className="font-semibold">{t("openingScreen")}</p>
+        <p className="text-xs text-muted">{t("openingScreenHint")}</p>
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-medium">{fill(t("ringDishes"), { count: chosen.length, max: SHOWCASE_MAX })}</legend>
+        {choices.length ? (
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {choices.map((item) => {
+              const on = chosen.includes(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={!on && chosen.length >= SHOWCASE_MAX}
+                  onClick={() => toggle(item.id)}
+                  className={cn(
+                    "relative flex min-h-11 flex-col items-center gap-1 rounded-2xl border p-2 text-center text-xs transition disabled:opacity-40",
+                    on ? "border-cedar bg-cedar-soft" : "border-sand bg-white hover:border-cedar/40",
+                  )}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.cutout ?? item.photo?.url}
+                    alt=""
+                    loading="lazy"
+                    className={cn("size-14", item.cutout ? "object-contain" : "rounded-full object-cover")}
+                  />
+                  <span className="line-clamp-2 font-medium">{pick(item.name)}</span>
+                  {on ? (
+                    <span className="absolute end-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-cedar text-white">
+                      <Check className="size-3" />
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-xs text-muted">{t("ringNoImage")}</p>
+        )}
+        {chosen.length > 0 && chosen.length < SHOWCASE_MIN ? (
+          <p className="rounded-xl bg-gold/15 p-3 text-xs">{fill(t("ringNeedsMore"), { min: SHOWCASE_MIN })}</p>
+        ) : null}
+      </fieldset>
+      <label className="block space-y-1.5 text-sm font-medium">
+        <span>{t("signatureDish")}</span>
+        <select value={value?.signatureId ?? ""} onChange={(event) => update(chosen, event.target.value || undefined)} className={inputClass}>
+          <option value="">{t("signatureAuto")}</option>
+          {items.map((item) => (
+            <option key={item.id} value={item.id}>
+              {pick(item.name)}
+            </option>
+          ))}
+        </select>
+      </label>
+    </Card>
   );
 }
 

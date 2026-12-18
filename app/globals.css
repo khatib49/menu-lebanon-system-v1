@@ -41,3 +41,70 @@ body {
 .snap-row::-webkit-scrollbar {
   display: none;
 }
+
+/*
+ * The guest's opening screen: the logo in a circle with dishes turning around it.
+ * --os is the circle's size: it shrinks on short or narrow phones so the title and the menu button
+ * still fit in the first screen. Each dish sits at angle --a and spins back so it stays upright.
+ */
+.orbit {
+  --os: clamp(13rem, min(100svh - 21rem, 100vw - 3.5rem), 21rem);
+  position: relative;
+  width: var(--os);
+  height: var(--os);
+}
+.orbit-ring {
+  position: absolute;
+  inset: 0;
+  animation: orbit-spin 48s linear infinite;
+}
+.orbit-slot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--os) * 0.27);
+  height: calc(var(--os) * 0.27);
+  margin: calc(var(--os) * -0.135);
+  transform: rotate(var(--a)) translateY(calc(var(--os) * -0.41)) rotate(calc(var(--a) * -1));
+  animation: orbit-out 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation-delay: var(--d, 0s);
+}
+.orbit-upright {
+  width: 100%;
+  height: 100%;
+  animation: orbit-spin 48s linear infinite reverse;
+}
+.orbit-logo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--os) * 0.42);
+  height: calc(var(--os) * 0.42);
+  margin: calc(var(--os) * -0.21);
+  animation: orbit-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+@keyframes orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes orbit-out {
+  from {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(0) rotate(calc(var(--a) * -1)) scale(0.3);
+  }
+}
+@keyframes orbit-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit-ring,
+  .orbit-upright,
+  .orbit-slot,
+  .orbit-logo {
+    animation: none;
+  }
+}
