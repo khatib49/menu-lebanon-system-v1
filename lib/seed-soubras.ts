@@ -183,6 +183,22 @@ const models3d: Record<string, MediaCredit> = {
   "chicken-shawarma": { author: "MaxNeru", license: CC_BY, source: "https://sketchfab.com/3d-models/shawarma-02e78713983d40859ae8a0c0a90781f8" },
 };
 
+/**
+ * Dishes cut out of their own photos (background removed), for the opening screen's ring around the logo.
+ * The first eight are the ring, in this order; the Franchise is the speciality of the house below it.
+ */
+const cutouts = [
+  "soubras-classic",
+  "fries-box",
+  "honey-bunny",
+  "chicken-shawarma",
+  "onion-rings",
+  "mozzarella-sticks",
+  "wings",
+  "legendary-cheesy-fries",
+  "franchise",
+];
+
 export function createSoubrasRestaurant(): Restaurant {
   const items: MenuItem[] = rows.map((row) => ({
     id: row.id,
@@ -194,6 +210,7 @@ export function createSoubrasRestaurant(): Restaurant {
     emoji: row.emoji,
     available: true,
     ...(row.photo ? { photo: { url: row.photo } } : {}),
+    ...(cutouts.includes(row.id) ? { cutout: `/images/soubras/cutouts/${row.id}.png` } : {}),
     ...(models3d[row.id] ? { model3d: { glb: `/models/soubras/${row.id}.glb`, credit: models3d[row.id] } } : {}),
     ...(row.popular ? { popular: true } : {}),
     ...(row.spicy ? { tags: ["spicy" as const] } : {}),
@@ -210,6 +227,7 @@ export function createSoubrasRestaurant(): Restaurant {
       accent: "#e3a21a",
       surface: "#faf7f0",
       font: "modern",
+      showcase: { itemIds: cutouts.slice(0, 8), signatureId: "franchise" },
     },
     suspended: false,
     createdAt: "2026-12-13T09:00:00.000Z",

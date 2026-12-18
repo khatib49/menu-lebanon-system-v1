@@ -69,6 +69,25 @@ describe("Soubra's demo", () => {
     }
   });
 
+  test("its opening screen has the logo, eight cut-out dishes around it and the Franchise as the speciality", async () => {
+    const { data } = await call(soubras, { as: null });
+    const entity = data.entity ?? data;
+    assert.equal(entity.brand.logo, "/images/soubras/logo.jpg");
+    const { itemIds, signatureId } = entity.brand.showcase;
+    assert.equal(itemIds.length, 8);
+    assert.equal(signatureId, "franchise");
+    const franchise = entity.items.find((item) => item.id === "franchise");
+    assert.ok(franchise.model3d, "the speciality turns in 3D");
+    for (const id of [...itemIds, signatureId]) {
+      const item = entity.items.find((candidate) => candidate.id === id);
+      assert.ok(item?.available, id);
+      assert.match(item.cutout ?? "", /^\/images\/soubras\/cutouts\/[\w-]+\.png$/, id);
+      const response = await fetch(`${base}${item.cutout}`);
+      assert.equal(response.status, 200, item.cutout);
+      assert.match(response.headers.get("content-type") ?? "", /image\/png/, item.cutout);
+    }
+  });
+
   test("a guest orders a large shawarma at an empty table", async () => {
     const result = await call(`${soubras}/tables/9/orders`, {
       method: "POST",

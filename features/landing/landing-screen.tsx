@@ -5,7 +5,8 @@ import { BookOpen, Divide, HandCoins, LayoutDashboard, QrCode, Star } from "luci
 import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Logo } from "@/components/ui";
 
-const demoSlug = "beit-beirut";
+// The guest demo shows Soubra's, the example restaurant of the preview, with its logo and dishes on the opening screen.
+const demoSlug = "soubras";
 
 const copy = {
   ar: {

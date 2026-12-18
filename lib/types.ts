@@ -39,6 +39,8 @@ export type MenuItem = {
   emoji: string;
   /** Real photo of the dish, shown in the menu. */
   photo?: DishPhoto;
+  /** The dish on a transparent background (PNG), shown around the logo on the guest's opening screen. */
+  cutout?: string;
   model3d?: DishModel3d;
   available: boolean;
   popular?: boolean;
@@ -155,6 +157,16 @@ export type Brand = {
   /** Page background. */
   surface: string;
   font: BrandFont;
+  /** The guest's opening screen: the dishes around the logo and the speciality of the house. */
+  showcase?: BrandShowcase;
+};
+
+/** Chosen by the owner; left empty, the app picks from the dishes with cut-outs and the popular ones. */
+export type BrandShowcase = {
+  /** Up to 8 dishes turning around the logo, in order. */
+  itemIds: string[];
+  /** The dish shown big under the opening as the speciality of the house. */
+  signatureId?: string;
 };
 
 export type EntityOwner = { name: string; email: string; phone?: string };

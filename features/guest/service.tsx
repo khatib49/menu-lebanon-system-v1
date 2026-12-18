@@ -45,8 +45,11 @@ function useSendRequest(onSent: () => void) {
   return { send, busy };
 }
 
-/** Small bell in the menu header: one tap calls the waiter. */
-export function CallWaiterButton() {
+/**
+ * One tap calls the waiter. `floating` is the round button that stays at the bottom of the menu while
+ * the guest scrolls, so the waiter is always one tap away.
+ */
+export function CallWaiterButton({ floating = false }: { floating?: boolean }) {
   const { t } = useLocale();
   const [called, setCalled] = useState(false);
   const { send, busy } = useSendRequest(() => setCalled(true));
@@ -57,6 +60,25 @@ export function CallWaiterButton() {
     const timer = window.setTimeout(() => setCalled(false), 4000);
     return () => window.clearTimeout(timer);
   }, [called]);
+  if (floating) {
+    return (
+      <button
+        type="button"
+        onClick={() => send({ type: "waiter" })}
+        disabled={busy !== null}
+        aria-label={called ? t("waiterComing") : t("callWaiter")}
+        className={cn(
+          "flex size-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border text-[10px] font-semibold shadow-lg transition active:scale-95",
+          called ? "border-cedar bg-cedar text-white" : "border-sand bg-white text-ink",
+        )}
+      >
+        {called ? <Check className="size-5" /> : <BellRing className="size-5" />}
+        <span className="max-w-full truncate px-1" aria-hidden>
+          {called ? t("waiterOnWay") : t("waiterShort")}
+        </span>
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -80,12 +102,14 @@ export function ServicePanel() {
   const { requests, people, refresh } = useTableService();
   const { send, busy } = useSendRequest(refresh);
   const [cakeOpen, setCakeOpen] = useState(false);
-  const { restaurant } = useGuest();
+  const { restaurant, bill } = useGuest();
+  // Asking for the bill makes sense only once the table has ordered something.
+  const owesSomething = bill?.status === "open" && bill.summary.remaining > 0;
   const openOf = (type: ServiceRequestType) => requests.find((request) => request.type === type && request.status === "open");
 
   const actions: Array<{ type: ServiceRequestType; label: string; icon: typeof BellRing; pending: string }> = [
     { type: "waiter", label: t("callWaiter"), icon: BellRing, pending: t("waiterComing") },
-    { type: "bill", label: t("askBill"), icon: Receipt, pending: t("billComing") },
+    ...(owesSomething ? [{ type: "bill" as const, label: t("askBill"), icon: Receipt, pending: t("billComing") }] : []),
     ...(restaurant.options.coalService ? [{ type: "coal" as const, label: t("callCoal"), icon: Flame, pending: t("coalComing") }] : []),
   ];
 

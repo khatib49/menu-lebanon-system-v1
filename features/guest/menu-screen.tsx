@@ -60,8 +60,15 @@ function hotOffers(items: MenuItem[]): MenuItem[] {
 /** What the menu pages share: the item sheet, the 3D viewer, the cart bar and sheet, and the assistant. */
 function MenuFrame({ children }: { children: ReactNode }) {
   const { t } = useLocale();
-  const { cart, has, preview } = useGuest();
-  const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
+  const { cart, has, preview, restaurant } = useGuest();
+  // A dish opened from the home screen (`?item=`): show its sheet straight away.
+  const [selectedItem, setSelectedItem] = useState<MenuItem | null>(() => {
+    if (typeof window === "undefined") {
+      return null;
+    }
+    const id = new URLSearchParams(window.location.search).get("item");
+    return id ? (restaurant.items.find((item) => item.id === id && item.available) ?? null) : null;
+  });
   const [viewerItem, setViewerItem] = useState<MenuItem | null>(null);
   // Coming from the public menu link with dishes already chosen: open the cart straight away.
   const [cartOpen, setCartOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("cart") === "1" && cart.length > 0);
@@ -73,6 +80,8 @@ function MenuFrame({ children }: { children: ReactNode }) {
 
   const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const cartTotal = cart.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+  // The waiter button stays at the bottom of every menu screen, not only once something is in the cart.
+  const waiterOnScreen = has("table_service");
 
   return (
     <MenuActionsContext.Provider value={actions}>
@@ -81,20 +90,30 @@ function MenuFrame({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      {cartCount > 0 || tableCart.lines.length > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md p-4">
-          <TableCartBar cart={tableCart} onOpen={() => setTableCartOpen(true)} />
-          {cartCount > 0 ? (
-          <button
-            type="button"
-            onClick={() => setCartOpen(true)}
-            className="flex w-full items-center gap-3 rounded-2xl bg-cedar px-5 py-4 text-white shadow-lg"
-          >
-            <span className="grid size-7 place-items-center rounded-full bg-white/20 text-sm font-bold">{cartCount}</span>
-            <span className="flex-1 text-start font-semibold">{t("viewOrder")}</span>
-            <Money value={cartTotal} className="font-bold" showLbp={false} />
-          </button>
-          ) : null}
+      {cartCount > 0 || tableCart.lines.length > 0 || waiterOnScreen ? (
+        // The bar lets taps through where it has nothing, so a lone waiter button doesn't block the menu.
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md p-4">
+          <div className="pointer-events-auto">
+            <TableCartBar cart={tableCart} onOpen={() => setTableCartOpen(true)} />
+          </div>
+          <div className="flex items-end justify-end gap-2">
+            {cartCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                className="pointer-events-auto flex min-h-14 flex-1 items-center gap-3 rounded-2xl bg-cedar px-5 py-4 text-white shadow-lg"
+              >
+                <span className="grid size-7 place-items-center rounded-full bg-white/20 text-sm font-bold">{cartCount}</span>
+                <span className="flex-1 text-start font-semibold">{t("viewOrder")}</span>
+                <Money value={cartTotal} className="font-bold" showLbp={false} />
+              </button>
+            ) : null}
+            {waiterOnScreen ? (
+              <span className="pointer-events-auto">
+                <CallWaiterButton floating />
+              </span>
+            ) : null}
+          </div>
         </div>
       ) : null}
       {tableCartOpen ? (
@@ -276,7 +295,7 @@ function SectionTitle({ title, icon }: { title: string; icon?: ReactNode }) {
 /** Top of the menu: the brand's cover photo (or colours), logo and name. */
 function MenuHero() {
   const { t, pick } = useLocale();
-  const { restaurant, basePath, words, table, has } = useGuest();
+  const { restaurant, basePath, words, table } = useGuest();
   const { brand } = restaurant;
   return (
     <header className="relative overflow-hidden bg-cedar text-white">
@@ -296,7 +315,6 @@ function MenuHero() {
           {pick(words.spot)} {table}
         </span>
         <span className="flex-1" />
-        {has("table_service") ? <CallWaiterButton /> : null}
         <LanguageToggle onDark />
       </div>
       <div className="relative flex items-end gap-3 px-5 pb-12 pt-16">
@@ -463,8 +481,7 @@ export function CategoryScreen({ params }: { params: Promise<{ category: string 
         <div className="flex items-center gap-2 px-4 pt-4">
           <BackLink href={`${basePath}/menu`} />
           <span className="flex-1" />
-          {has("table_service") ? <CallWaiterButton /> : null}
-          <LanguageToggle onDark />
+            <LanguageToggle onDark />
         </div>
         <div className="px-5 pb-6 pt-14">
           <h1 className="font-display text-3xl font-bold">{pick(category.name)}</h1>
