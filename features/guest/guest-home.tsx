@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, CalendarDays, CreditCard, FileText, Gamepad2, Gift, MapPin, Receipt, ShoppingBag, Wallet } from "lucide-react";
+import { BookOpen, CalendarDays, FileText, Gamepad2, Gift, MapPin, Receipt, ShoppingBag, Wallet } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Logo, Money } from "@/components/ui";
 import { useGuest } from "./guest-context";
@@ -13,7 +13,8 @@ import { ServicePanel } from "./service";
 export function GuestHome() {
   const { t, pick } = useLocale();
   const { restaurant, table, bill, basePath, has, words } = useGuest();
-  const openBill = bill?.status === "open" ? bill : null;
+  // The bill shows only once something was ordered: an empty bill of 0 means nothing to a guest.
+  const openBill = bill?.status === "open" && bill.summary.remaining > 0 ? bill : null;
   const venue = `/r/${restaurant.slug}`;
   const { options } = restaurant;
   const extras = [
@@ -60,19 +61,6 @@ export function GuestHome() {
           </span>
           <span className="flex-1 font-semibold">{t("browse")} {pick(words.menu)}</span>
         </Link>
-
-        {/* With an open bill, the bill card above is the way to pay: no second button for the same thing. */}
-        {has("payments") && !openBill ? (
-          <Link
-            href={`${basePath}/pay`}
-            className="flex items-center gap-4 rounded-3xl border border-sand bg-white p-4 shadow-sm"
-          >
-            <span className="grid size-12 place-items-center rounded-2xl bg-sand text-ink">
-              <CreditCard className="size-6" />
-            </span>
-            <span className="flex-1 font-semibold">{t("payBill")}</span>
-          </Link>
-        ) : null}
 
         {has("ordering") ? <OrderTracker /> : null}
         {has("table_service") ? <ServicePanel /> : null}

@@ -6,6 +6,8 @@ export const openingDictionary = {
   recommended: { ar: "مقترحاتنا", en: "Recommended" },
   startWithThese: { ar: "ابدأوا بهول", en: "Start with these" },
   seeTheDish: { ar: "شوف الطبق", en: "See the dish" },
+  waiterShort: { ar: "النادل", en: "Waiter" },
+  waiterOnWay: { ar: "جايي", en: "Coming" },
   openingScreen: { ar: "الشاشة الأولى", en: "Opening screen" },
   openingScreenHint: {
     ar: "لوغو المطعم وحوله لحد ٨ أطباق بيدوروا. الأطباق اللي إلها صورة مقصوصة (PNG بلا خلفية) بتطلع أحلى. إذا ما اخترتوا شي، منختار من الأطباق الأكثر طلبا.",
