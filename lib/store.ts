@@ -3,6 +3,7 @@ import { applyPromotions } from "./promotions";
 import { demoOwnerPassword, hashPassword } from "./password";
 import { accessFor, addDaysIso, addPeriod, createDefaultPlans } from "./platform";
 import { createDemoRestaurant, createSampleEntities } from "./seed";
+import { touch } from "./touch";
 import { createSoubrasRestaurant, soubrasReviewComments, soubrasSalesWeights } from "./seed-soubras";
 import type {
   Bill,
@@ -93,11 +94,12 @@ export class StoreError extends Error {
 }
 
 /**
- * In-memory platform data: every business and the subscription plans. It stands in for a real
- * database in v1, so data resets whenever the server restarts.
+ * Platform data: every business and the subscription plans. The app works on it in memory; with DATABASE_URL set,
+ * lib/persistence.ts loads it from Postgres on start and saves each change, so it survives restarts and deploys.
+ * Without DATABASE_URL it starts from the demo data on every start, as before.
  */
 export type Platform = {
-  venues: Map<string, Store>;
+  venues: VenueMap;
   plans: Plan[];
 };
 
@@ -423,18 +425,59 @@ function createBill(table: number, guests = 1): Bill {
   };
 }
 
+/**
+ * The businesses, keyed by slug. Handing out a business marks it as touched, so lib/persistence.ts knows which
+ * ones to check for changes and save; adding or removing one is noticed the same way.
+ */
+export class VenueMap extends Map<string, Store> {
+  override get(slug: string): Store | undefined {
+    const store = super.get(slug);
+    if (store) {
+      touch(slug);
+    }
+    return store;
+  }
+
+  override set(slug: string, store: Store): this {
+    touch(slug);
+    return super.set(slug, store);
+  }
+
+  override delete(slug: string): boolean {
+    touch(slug);
+    return super.delete(slug);
+  }
+}
+
+/** The demo businesses every fresh start (or demo reset) begins with: Beit Beirut, Soubra's and the samples. */
+export function createDemoVenues(now = new Date()): Store[] {
+  const venues = [seedStore(), seedSoubras()];
+  for (const sample of createSampleEntities(now)) {
+    venues.push(createVenue(sample.entity, sample.account, { email: sample.account.owner.email, passwordHash: hashPassword(demoOwnerPassword()) }));
+  }
+  return venues;
+}
+
+export function createSeedPlatform(): Platform {
+  const venues = new VenueMap();
+  for (const venue of createDemoVenues()) {
+    venues.set(venue.entity.slug, venue);
+  }
+  return { venues, plans: createDefaultPlans() };
+}
+
+/** Used by lib/persistence.ts once it has loaded the saved data. */
+export function setPlatform(platform: Platform): void {
+  globalForStore.__tawlaPlatform = platform;
+}
+
 export function getPlatform(): Platform {
   if (!globalForStore.__tawlaPlatform) {
-    const demo = seedStore();
-    const soubras = seedSoubras();
-    const venues = new Map<string, Store>([
-      [demo.entity.slug, demo],
-      [soubras.entity.slug, soubras],
-    ]);
-    for (const sample of createSampleEntities(new Date())) {
-      venues.set(sample.entity.slug, createVenue(sample.entity, sample.account, { email: sample.account.owner.email, passwordHash: hashPassword(demoOwnerPassword()) }));
+    if (process.env.DATABASE_URL) {
+      // With a database the data is loaded on start (instrumentation.ts); never fall back to fresh demo data.
+      throw new StoreError("Tawla is starting up. Try again in a moment.", 503);
     }
-    globalForStore.__tawlaPlatform = { venues, plans: createDefaultPlans() };
+    globalForStore.__tawlaPlatform = createSeedPlatform();
   }
   return globalForStore.__tawlaPlatform;
 }

@@ -1,10 +1,10 @@
-import { handle, readJson } from "@/lib/api-handler";
+import { handle, handleRead, readJson } from "@/lib/api-handler";
 import { addToTableCart, getTableCart, removeFromTableCart } from "@/lib/table-cart";
 
 /** The table's shared cart (group ordering). */
 export async function GET(_request: Request, context: RouteContext<"/api/restaurants/[slug]/tables/[table]/cart">) {
   const { slug, table } = await context.params;
-  return handle(() => getTableCart(slug, Number(table)));
+  return handleRead(() => getTableCart(slug, Number(table)));
 }
 
 /** Body: guestId, guestName, lines [{ itemId, quantity, optionIds, note }]. */

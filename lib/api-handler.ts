@@ -1,3 +1,4 @@
+import { saveAfterRequest } from "./persistence";
 import { StoreError } from "./store";
 
 /** Turns store errors into JSON error responses; anything else is a real bug and is rethrown. */
@@ -11,8 +12,26 @@ export function errorResponse(error: unknown): Response {
   throw error;
 }
 
-/** Runs a route handler body and returns its result as JSON. */
+/**
+ * Runs a route handler body and returns its result as JSON. Before answering, whatever the request changed is
+ * saved to the database (when DATABASE_URL is set), so an answered change survives a restart.
+ */
 export async function handle(run: () => unknown | Promise<unknown>): Promise<Response> {
+  try {
+    return Response.json(await run());
+  } catch (error) {
+    return errorResponse(error);
+  } finally {
+    await saveAfterRequest();
+  }
+}
+
+/**
+ * For GET routes: like handle, but does not wait for the save. Reads rarely change anything, and comparing a
+ * business's data on every poll would slow the screens that refresh every few seconds; anything a read did change
+ * is saved within a few seconds by lib/persistence.ts.
+ */
+export async function handleRead(run: () => unknown | Promise<unknown>): Promise<Response> {
   try {
     return Response.json(await run());
   } catch (error) {

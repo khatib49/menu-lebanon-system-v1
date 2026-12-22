@@ -1,12 +1,12 @@
-import { readMedia } from "@/lib/media";
+import { openMedia } from "@/lib/media";
 import { StoreError } from "@/lib/store";
 
 /** Serves uploaded dish photos and 3D scans. File names are random and never change, so they cache forever. */
 export async function GET(_request: Request, context: RouteContext<"/api/media/[file]">) {
   const { file } = await context.params;
   try {
-    const { bytes, type } = await readMedia(file);
-    return new Response(bytes as BodyInit, {
+    const { body, type } = await openMedia(file);
+    return new Response(body, {
       headers: { "Content-Type": type, "Cache-Control": "public, max-age=31536000, immutable" },
     });
   } catch (error) {
