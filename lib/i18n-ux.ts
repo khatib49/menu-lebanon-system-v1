@@ -50,5 +50,9 @@ export const uxDictionary = {
     en: "Before each demo: puts the demo businesses back to their starting data, with today's orders and sales. Real businesses are not touched.",
   },
   resetDemoDone: { ar: "رجعوا مطاعم الديمو متل الأول", en: "The demo businesses are back to their starting data" },
+  aiNotOnYet: {
+    ar: "المساعد الذكي مش مفعّل لحسابك بعد. تواصل مع فريق طاولة لتفعيله.",
+    en: "The AI assistant is not switched on for your account yet. Contact the Tawla team to turn it on.",
+  },
   allergyFilters: { ar: "فلتر الحساسية", en: "Allergy filters" },
 };

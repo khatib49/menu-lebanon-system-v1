@@ -5,7 +5,7 @@ import { RotateCcw, Sparkles } from "lucide-react";
 import { ChatBubble, ChatInput, FormattedText, StarterChips, ThinkingBubble, useScrollToBottom } from "@/components/chat";
 import { useLocale } from "@/components/locale-provider";
 import { Card } from "@/components/ui";
-import { api } from "@/lib/api-client";
+import { api, ApiError } from "@/lib/api-client";
 import type { ChatMessage } from "@/lib/assistant";
 import { useDashboard } from "./dashboard-shell";
 
@@ -51,7 +51,12 @@ export function OwnerAssistant() {
     } catch (caught) {
       setMessages([
         ...history,
-        { role: "assistant", content: caught instanceof Error ? caught.message : t("aiUnavailable"), failed: true },
+        {
+          role: "assistant",
+          // Server setup details are not for the owner: a 503 means the assistant is not switched on.
+          content: caught instanceof ApiError && caught.status === 503 ? t("aiNotOnYet") : caught instanceof Error ? caught.message : t("aiUnavailable"),
+          failed: true,
+        },
       ]);
     } finally {
       setBusy(false);

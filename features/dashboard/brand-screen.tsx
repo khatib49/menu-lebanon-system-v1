@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Lock, Palette, Sparkles, Wand2 } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Button, Card, cn } from "@/components/ui";
-import { api } from "@/lib/api-client";
+import { api, ApiError } from "@/lib/api-client";
 import type { BrandSuggestion } from "@/lib/brand-ai";
 import { fontStacks } from "@/lib/brand-style";
 import { contrast, darkenForWhiteText, rgbToHex } from "@/lib/color";
@@ -130,7 +130,7 @@ export function BrandScreen() {
         }),
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("somethingWrong"));
+      setError(caught instanceof ApiError && caught.status === 503 ? t("aiNotOnYet") : caught instanceof Error ? caught.message : t("somethingWrong"));
     } finally {
       setThinking(false);
     }
