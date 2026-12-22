@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, use, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, ChefHat, CreditCard, Inbox, LayoutDashboard, Lock, LogOut, Palette, QrCode, Sparkles, TrendingUp, UserRound, Users, UtensilsCrossed } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Logo, Spinner, cn } from "@/components/ui";
@@ -60,6 +60,12 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
     return () => window.clearInterval(interval);
   }, [load]);
 
+  // On phones the navigation is a scrolling row: keep the current page's link in view.
+  const activeLink = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    activeLink.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [pathname]);
+
   const base = `/dashboard/${slug}`;
   const newOrders = data?.orders.filter((order) => order.status === "new").length ?? 0;
   const features = data?.restaurant.access.features ?? [];
@@ -85,7 +91,10 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
           <Link href="/">
             <Logo />
           </Link>
-          <LanguageToggle className="lg:hidden" />
+          <div className="flex items-center gap-2 lg:hidden">
+            <LanguageToggle />
+            <SignOutButton onClick={() => void signOut()} />
+          </div>
         </div>
         {data ? (
           <div className="hidden items-center gap-3 rounded-2xl bg-cedar-soft p-4 lg:flex">
@@ -104,6 +113,8 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
             <Link
               key={href}
               href={href}
+              ref={pathname === href ? activeLink : undefined}
+              aria-current={pathname === href ? "page" : undefined}
               className={cn(
                 "flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium",
                 pathname === href ? "bg-cedar text-white" : "text-ink hover:bg-sand/60",
@@ -122,14 +133,7 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
         </nav>
         <div className="mt-auto hidden items-center gap-2 lg:flex">
           <LanguageToggle />
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-sand px-3 py-1.5 text-xs font-medium hover:bg-sand/60"
-          >
-            <LogOut className="size-3.5" />
-            {t("signOut")}
-          </button>
+          <SignOutButton onClick={() => void signOut()} />
         </div>
       </aside>
       <main className="min-w-0 flex-1 p-4 lg:p-8">
@@ -146,6 +150,20 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
         )}
       </main>
     </div>
+  );
+}
+
+function SignOutButton({ onClick }: { onClick: () => void }) {
+  const { t } = useLocale();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-1.5 rounded-full border border-sand px-3 py-1.5 text-xs font-medium hover:bg-sand/60"
+    >
+      <LogOut className="size-3.5" />
+      {t("signOut")}
+    </button>
   );
 }
 
