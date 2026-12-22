@@ -798,11 +798,13 @@ function CartSheet({ onClose, onShared }: { onClose: () => void; onShared: () =>
     setSending(true);
     setError(null);
     const url = `/api/restaurants/${slug}/tables/${table}/orders`;
+    // The same id goes with every resend, so a reply lost on a weak signal never becomes a second order.
+    const body = { lines, clientId: crypto.randomUUID() };
     try {
       if (name.trim()) {
         guestName.set(name);
       }
-      const data = await api<{ bill: BillView; order: Order }>(url, { method: "POST", body: { lines } });
+      const data = await api<{ bill: BillView; order: Order }>(url, { method: "POST", body });
       afterOrder();
       setBill(data.bill);
       clearCart();
@@ -818,7 +820,7 @@ function CartSheet({ onClose, onShared }: { onClose: () => void; onShared: () =>
     } catch (caught) {
       // No connection (power cut, weak signal): the order waits on the phone and goes out when it is back.
       if (isOffline(caught)) {
-        offlineQueue.add({ url, body: { lines } });
+        offlineQueue.add({ url, body });
         afterOrder();
         clearCart();
         setQueued(true);

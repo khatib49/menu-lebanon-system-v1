@@ -56,6 +56,18 @@ describe("ordering and the kitchen", () => {
     await fails("/tables/10/orders", { method: "POST", body: "{bad json" });
   });
 
+  test("an order resent with the same id is placed once", async () => {
+    await clear(11);
+    const body = { lines: [{ itemId: "hummus", quantity: 1 }], clientId: "resend-test-1" };
+    const first = await ok("/tables/11/orders", { method: "POST", body });
+    const resent = await ok("/tables/11/orders", { method: "POST", body });
+    assert.equal(resent.order.id, first.order.id);
+    assert.equal(resent.bill.total, first.bill.total);
+    const other = await ok("/tables/11/orders", { method: "POST", body: { ...body, clientId: "resend-test-2" } });
+    assert.notEqual(other.order.id, first.order.id);
+    await clear(11);
+  });
+
   test("an order goes to the bill and moves new → preparing → ready → served", async () => {
     await clear(10);
     const { bill, order: placed } = await order(10, [

@@ -677,7 +677,8 @@ function createOrder(store: Store, restaurant: Restaurant, bill: Bill, lines: Or
 }
 
 /** Sends ordered items to the kitchen and adds them to the table's open bill, opening one when needed. */
-export function addOrder(slug: string, table: number, lines: OrderLineInput[]): { bill: BillView; order: Order } {
+/** Places a table order. A resend with the same `clientId` returns the first order instead of a second one. */
+export function addOrder(slug: string, table: number, lines: OrderLineInput[], clientId?: string): { bill: BillView; order: Order } {
   requireFeature(slug, "ordering");
   const restaurant = pricedEntity(slug);
   assertTable(restaurant, table);
@@ -688,12 +689,19 @@ export function addOrder(slug: string, table: number, lines: OrderLineInput[]): 
   const store = getStore(slug);
   const key = billKey(slug, table);
   let bill = store.bills.get(key);
+  const alreadyPlaced = clientId ? store.orders.find((order) => order.clientId === clientId && order.table === table) : undefined;
+  if (alreadyPlaced && bill) {
+    return { bill: summarizeBill(bill), order: alreadyPlaced };
+  }
   if (!bill || bill.status === "paid") {
     bill = createBill(table);
     store.bills.set(key, bill);
   }
 
   const order = createOrder(store, restaurant, bill, lines);
+  if (clientId) {
+    order.clientId = clientId;
+  }
   return { bill: summarizeBill(bill), order };
 }
 

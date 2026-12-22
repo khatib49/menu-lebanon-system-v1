@@ -348,6 +348,8 @@ export type Order = {
   pickup?: PickupInfo;
   /** Takeaway orders: how the guest pays. */
   payment?: OrderPaymentChoice;
+  /** Set by the guest's phone, so an order resent after a lost reply is not placed twice. */
+  clientId?: string;
   /** Placed from the business's public menu link (Instagram, WhatsApp) rather than a table QR code. */
   fromLink?: boolean;
 };
