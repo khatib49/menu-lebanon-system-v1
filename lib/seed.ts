@@ -40,12 +40,20 @@ const portion: ModifierGroup = {
   ],
 };
 
+/** Dishes cut out of their own photos (public/images/beit-beirut/cutouts), for the opening screen's ring around the logo. */
+const cutouts = ["mixed-grill", "hummus", "knefeh", "kafta", "moutabal", "shawarma-chicken"];
+
 /** Demo restaurant used until a real backend is connected. */
 export function createDemoRestaurant(): Restaurant {
   const restaurant: Restaurant = {
     slug: DEMO_SLUG,
     type: "restaurant",
-    brand: { ...defaultBrand("restaurant"), cover: "/photos/mixed-grill.jpg" },
+    brand: {
+      ...defaultBrand("restaurant"),
+      logo: "/images/beit-beirut/logo.png",
+      cover: "/photos/mixed-grill.jpg",
+      showcase: { itemIds: cutouts, signatureId: "kafta" },
+    },
     suspended: false,
     createdAt: "2026-08-01T09:00:00.000Z",
     name: { ar: "بيت بيروت", en: "Beit Beirut" },
@@ -324,7 +332,12 @@ export function createDemoRestaurant(): Restaurant {
     },
   };
   // Real photos (and 3D plates made from them) for the sample dishes; see lib/dish-media.ts.
-  restaurant.items = restaurant.items.map((item) => ({ ...item, ...dishMedia[item.id], ...demoDetails[item.id] }));
+  restaurant.items = restaurant.items.map((item) => ({
+    ...item,
+    ...dishMedia[item.id],
+    ...(cutouts.includes(item.id) ? { cutout: `/images/beit-beirut/cutouts/${item.id}.png` } : {}),
+    ...demoDetails[item.id],
+  }));
   restaurant.items.push(
     {
       id: "mezze-for-two",

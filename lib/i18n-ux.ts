@@ -43,5 +43,12 @@ export const uxDictionary = {
   curbsideSetting: { ar: "منجيب الطلب عالسيارة", en: "We bring orders to the car" },
   curbsideSettingHint: { ar: "الزبون بيكتب شو سيارته وبيكبس \"أنا برّا\" وقت يوصل.", en: "Guests describe their car and tap \"I'm outside\" when they arrive." },
   takeawayHoursAre: { ar: "التيك أواي من {from} لـ {to}. فيكم تختاروا وقت استلام لبعدين.", en: "Takeaway runs {from} to {to}. You can still choose a later pick-up time." },
+  resetDemo: { ar: "رجّع الديمو من الأول", en: "Reset the demos" },
+  resetDemoConfirm: { ar: "اكبس كمان مرّة: بيرجعوا متل الأول", en: "Tap again to reset them" },
+  resetDemoHint: {
+    ar: "قبل كل عرض: بيرجّع مطاعم الديمو لبياناتها الأولى مع طلبات ومبيعات اليوم. المطاعم الحقيقية ما بتتأثر.",
+    en: "Before each demo: puts the demo businesses back to their starting data, with today's orders and sales. Real businesses are not touched.",
+  },
+  resetDemoDone: { ar: "رجعوا مطاعم الديمو متل الأول", en: "The demo businesses are back to their starting data" },
   allergyFilters: { ar: "فلتر الحساسية", en: "Allergy filters" },
 };

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Building2, CalendarPlus, Copy, CreditCard, ExternalLink, KeyRound, LayoutGrid, LogOut, Pause, Play, Plus, Search, Trash2 } from "lucide-react";
+import { Building2, CalendarPlus, Copy, CreditCard, ExternalLink, KeyRound, LayoutGrid, LogOut, Pause, Play, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Button, Card, LanguageToggle, Logo, Spinner, cn } from "@/components/ui";
 import { useSignOut } from "@/features/auth/login-screen";
@@ -132,6 +132,7 @@ function Businesses({ overview, reload }: { overview: AdminOverview; reload: () 
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="flex-1 text-2xl font-bold">{t("businesses")}</h1>
+        <ResetDemos reload={reload} />
         <Button onClick={() => setCreating(true)}>
           <Plus className="size-4" />
           {t("addBusiness")}
@@ -226,6 +227,48 @@ function Businesses({ overview, reload }: { overview: AdminOverview; reload: () 
 
       {creating ? <CreateBusinessDialog plans={overview.plans} onClose={() => setCreating(false)} onCreated={reload} /> : null}
       {selectedEntity ? <BusinessDialog entity={selectedEntity} plans={overview.plans} onClose={() => setSelected(null)} reload={reload} /> : null}
+    </div>
+  );
+}
+
+/** Puts the demo businesses back to their starting data, to begin each sales demo clean. Asks once more before it does. */
+function ResetDemos({ reload }: { reload: () => Promise<void> }) {
+  const { t } = useLocale();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const reset = async () => {
+    if (!confirming) {
+      setConfirming(true);
+      setDone(false);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/api/admin/reset-demo", { method: "POST" });
+      await reload();
+      setDone(true);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t("somethingWrong"));
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  };
+
+  return (
+    <div className="order-last flex w-full flex-wrap items-center gap-3 rounded-2xl bg-sand/40 px-4 py-3">
+      <p className="min-w-52 flex-1 text-sm text-muted" role="status">
+        {done ? <span className="font-semibold text-cedar">{t("resetDemoDone")}</span> : t("resetDemoHint")}
+      </p>
+      <Button variant={confirming ? "danger" : "secondary"} loading={busy} onClick={() => void reset()}>
+        <RotateCcw className="size-4" />
+        {t(confirming ? "resetDemoConfirm" : "resetDemo")}
+      </Button>
+      {error ? <ErrorNote message={error} /> : null}
     </div>
   );
 }

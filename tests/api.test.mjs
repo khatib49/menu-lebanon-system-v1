@@ -425,7 +425,7 @@ describe("brand", () => {
     assert.equal((await ok("", { as: null })).items.find((item) => item.id === dish).cutout, undefined);
 
     await ok("/brand", { method: "PUT", body: { showcase: before.showcase ?? null } });
-    assert.equal((await ok("", { as: null })).brand.showcase, before.showcase);
+    assert.deepEqual((await ok("", { as: null })).brand.showcase, before.showcase);
   });
 
   test("the design helper suggests a readable palette, with or without the AI", async () => {
