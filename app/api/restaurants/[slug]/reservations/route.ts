@@ -1,11 +1,11 @@
-import { handle, readJson } from "@/lib/api-handler";
+import { handle, handleRead, readJson } from "@/lib/api-handler";
 import { requireOwner } from "@/lib/auth";
 import { createReservation, getBookings } from "@/lib/bookings";
 
 /** The owner's bookings and events. */
 export async function GET(request: Request, context: RouteContext<"/api/restaurants/[slug]/reservations">) {
   const { slug } = await context.params;
-  return handle(() => {
+  return handleRead(() => {
     requireOwner(request, slug);
     return getBookings(slug);
   });

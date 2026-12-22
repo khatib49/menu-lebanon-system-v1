@@ -1,10 +1,10 @@
 import { deleteEntity, getAdminEntity, updateEntity } from "@/lib/admin";
-import { handle, readJson } from "@/lib/api-handler";
+import { handle, handleRead, readJson } from "@/lib/api-handler";
 import { requireSuper } from "@/lib/auth";
 
 export async function GET(request: Request, context: RouteContext<"/api/admin/entities/[slug]">) {
   const { slug } = await context.params;
-  return handle(() => {
+  return handleRead(() => {
     requireSuper(request);
     return getAdminEntity(slug);
   });

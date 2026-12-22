@@ -1,9 +1,9 @@
-import { handle, readJson } from "@/lib/api-handler";
+import { handle, handleRead, readJson } from "@/lib/api-handler";
 import { addOrder, getTableOrders } from "@/lib/store";
 
 export async function GET(_request: Request, context: RouteContext<"/api/restaurants/[slug]/tables/[table]/orders">) {
   const { slug, table } = await context.params;
-  return handle(() => ({ orders: getTableOrders(slug, Number(table)) }));
+  return handleRead(() => ({ orders: getTableOrders(slug, Number(table)) }));
 }
 
 export async function POST(request: Request, context: RouteContext<"/api/restaurants/[slug]/tables/[table]/orders">) {

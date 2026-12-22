@@ -1,9 +1,9 @@
-import { handle, readJson } from "@/lib/api-handler";
+import { handle, handleRead, readJson } from "@/lib/api-handler";
 import { createServiceRequest, getTableService, type ServiceInput } from "@/lib/retention";
 
 export async function GET(_request: Request, context: RouteContext<"/api/restaurants/[slug]/tables/[table]/requests">) {
   const { slug, table } = await context.params;
-  return handle(() => getTableService(slug, Number(table)));
+  return handleRead(() => getTableService(slug, Number(table)));
 }
 
 export async function POST(request: Request, context: RouteContext<"/api/restaurants/[slug]/tables/[table]/requests">) {
