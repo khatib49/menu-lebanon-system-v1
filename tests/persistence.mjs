@@ -141,8 +141,8 @@ describe("data saved in Postgres", () => {
     for (const slug of ["beit-beirut", "soubras", "najmeh-coffee"]) {
       assert.ok(slugs.includes(slug), `${slug} saved`);
     }
-    const { rows: migrations } = await db.query("select name from tawla_migrations");
-    assert.deepEqual(migrations.map((row) => row.name), ["0001_init.sql"]);
+    const { rows: migrations } = await db.query("select name from tawla_migrations order by name");
+    assert.deepEqual(migrations.map((row) => row.name), ["0001_init.sql", "0002_lock_migrations_table.sql"]);
   });
 
   test("orders, menu edits, uploads and sign-ups are saved before the answer", async () => {
