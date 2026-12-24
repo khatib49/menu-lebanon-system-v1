@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { appendCategory, appendItem } from "./catalog";
-import { askClaudeLong } from "./claude";
+import { askClaudeLong, claudeConfigured } from "./claude";
 import {
   existingCategory,
   existingItem,
@@ -288,6 +288,9 @@ export async function startImport(slug: string, form: FormData): Promise<MenuImp
   const access = getAccess(slug);
   if (access.status === "expired" || access.status === "suspended") {
     throw new StoreError("The subscription has ended. Renew it to use this again.", 403);
+  }
+  if (!claudeConfigured()) {
+    throw new StoreError("Menu import is not switched on. Set ANTHROPIC_API_KEY on the server.", 503);
   }
   const files = await readFiles(form.getAll("files"));
 

@@ -14,6 +14,9 @@ function getClient(): Anthropic {
   }
 }
 
+/** False when no key is set on the server, so a screen can say so before the owner does any work. */
+export const claudeConfigured = (): boolean => Boolean(process.env.ANTHROPIC_API_KEY?.trim() || process.env.ANTHROPIC_AUTH_TOKEN?.trim());
+
 /** A chat turn; user turns may also carry images (e.g. a logo to review). */
 export type ClaudeMessage = ChatMessage | { role: "user"; content: Anthropic.Beta.BetaContentBlockParam[] };
 

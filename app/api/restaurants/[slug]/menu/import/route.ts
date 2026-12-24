@@ -1,17 +1,18 @@
 import { handle, handleRead, readForm, readJson } from "@/lib/api-handler";
 import { requireOwner } from "@/lib/auth";
+import { claudeConfigured } from "@/lib/claude";
 import { currentImport, discardImport, saveReview, startImport } from "@/lib/menu-import";
 import { IMPORT_MAX_BYTES } from "@/lib/menu-import-rules";
 import { StoreError } from "@/lib/store";
 
 type Context = RouteContext<"/api/restaurants/[slug]/menu/import">;
 
-/** The menu being imported: reading, ready to review or failed; null when there is none. */
+/** `import`: reading, ready to review or failed; null when there is none. `available`: false while the AI has no key. */
 export async function GET(request: Request, context: Context) {
   const { slug } = await context.params;
   return handleRead(() => {
     requireOwner(request, slug);
-    return { import: currentImport(slug) };
+    return { import: currentImport(slug), available: claudeConfigured() };
   });
 }
 

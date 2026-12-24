@@ -316,17 +316,11 @@ describe("AI assistants", () => {
 
 describe("menu import without an AI key", { skip: Boolean(process.env.ANTHROPIC_API_KEY) }, () => {
   test("says it is off and leaves the menu alone (tests/menu-import.mjs covers the rest)", async () => {
+    assert.deepEqual(await ok("/menu/import"), { import: null, available: false });
     const before = (await ok("", { as: null })).items.length;
     const form = new FormData();
     form.append("files", new Blob(["%PDF-1.4"]), "menu.pdf");
-    assert.equal((await ok("/menu/import", { method: "POST", form })).import.status, "reading");
-    let current;
-    for (let attempt = 0; attempt < 50 && (!current || current.status === "reading"); attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      current = (await ok("/menu/import")).import;
-    }
-    assert.deepEqual([current.status, current.error], ["failed", "off"]);
-    await ok("/menu/import", { method: "DELETE" });
+    await fails("/menu/import", { method: "POST", form }, 503);
     assert.equal((await ok("", { as: null })).items.length, before);
   });
 });

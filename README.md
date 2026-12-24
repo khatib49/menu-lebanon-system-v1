@@ -255,7 +255,8 @@ ingredients, the cart and the table's orders (`lib/assistant.ts`).
   currency, the owner is asked once.
 - Allergens and diet tags are never filled in by the AI. When a guest uses the allergy filter, the menu says how many of the
   dishes shown have no allergy information and to ask the staff.
-- It is on every plan while the trial or subscription runs, with at most 10 imports a day per business.
+- It is on every plan while the trial or subscription runs, with at most 10 imports a day per business. Without
+  `ANTHROPIC_API_KEY` the page says it is not switched on, before the owner uploads anything.
 
 ## Dish photos, 3D and AR
 

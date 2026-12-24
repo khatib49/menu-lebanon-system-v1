@@ -29,20 +29,26 @@ export function MenuImportScreen() {
   const path = `/api/restaurants/${slug}/menu/import`;
   /** undefined: not loaded yet. */
   const [current, setCurrent] = useState<MenuImport | null | undefined>(undefined);
+  const [available, setAvailable] = useState(true);
   const [added, setAdded] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
     () =>
-      api<{ import: MenuImport | null }>(path)
+      api<{ import: MenuImport | null; available: boolean }>(path)
         .then((answer) => {
           setCurrent(answer.import);
+          setAvailable(answer.available);
           setError(null);
         })
         .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : String(caught))),
     [path],
   );
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    void load();
+    // Next.js keeps this page's state after the owner leaves it; coming back starts fresh, not at "They're on your menu".
+    return () => setAdded(null);
+  }, [load]);
 
   const reading = current?.status === "reading";
   useEffect(() => {
@@ -84,6 +90,8 @@ export function MenuImportScreen() {
             setAdded(items);
           }}
         />
+      ) : !available ? (
+        <NotSwitchedOn slug={slug} />
       ) : (
         <Upload failure={current?.error} onStarted={setCurrent} />
       )}
@@ -180,7 +188,8 @@ function Upload({ failure, onStarted }: { failure?: MenuImportError; onStarted: 
       pages.forEach((page) => page.preview && URL.revokeObjectURL(page.preview));
       onStarted(answer.import);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("somethingWrong"));
+      // Server setup details are not for the owner: a 503 means the AI has no key.
+      setError(caught instanceof ApiError && caught.status === 503 ? t("importErrorOff") : caught instanceof Error ? caught.message : t("somethingWrong"));
       setBusy(null);
     }
   };
@@ -270,6 +279,23 @@ function Upload({ failure, onStarted }: { failure?: MenuImportError; onStarted: 
   );
 }
 
+/** Said before the owner photographs a whole menu for nothing. */
+function NotSwitchedOn({ slug }: { slug: string }) {
+  const { t } = useLocale();
+  return (
+    <Card className="flex flex-col items-center gap-3 py-14 text-center">
+      <span className="grid size-14 place-items-center rounded-2xl bg-sand text-muted">
+        <FileUp className="size-7" />
+      </span>
+      <h1 className="text-2xl font-bold">{t("importTitle")}</h1>
+      <p className="max-w-sm text-[15px]">{t("importErrorOff")}</p>
+      <Link href={`/dashboard/${slug}/menu`} className="mt-2 inline-flex min-h-12 items-center rounded-2xl bg-cedar px-6 text-sm font-semibold text-white">
+        {t("importSeeMenu")}
+      </Link>
+    </Card>
+  );
+}
+
 function Reading({ onStop }: { onStop: () => Promise<void> }) {
   const { t } = useLocale();
   return (
@@ -334,16 +360,28 @@ function Review({ initial, onDiscard, onPublished }: { initial: MenuImport; onDi
   const [saveState, setSaveState] = useState<"saved" | "saving" | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const pendingSave = useRef<number | undefined>(undefined);
+  /** The edits waiting to be saved: runs at once when the owner leaves the page, and is dropped by publish and discard. */
+  const pendingSave = useRef<{ timer: number; save: () => void } | null>(null);
+  const cancelSave = () => {
+    window.clearTimeout(pendingSave.current?.timer);
+    pendingSave.current = null;
+  };
 
-  useEffect(() => () => window.clearTimeout(pendingSave.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(pendingSave.current?.timer);
+      pendingSave.current?.save();
+    },
+    [],
+  );
 
   /** Edits are saved as they are made, so a closed phone loses nothing. */
   const change = (next: MenuImportCategory[]) => {
     setCategories(next);
     setSaveState("saving");
-    window.clearTimeout(pendingSave.current);
-    pendingSave.current = window.setTimeout(() => {
+    cancelSave();
+    const save = () => {
+      pendingSave.current = null;
       api(path, { method: "PUT", body: { id: initial.id, categories: next } })
         .then(() => {
           setSaveState("saved");
@@ -353,7 +391,8 @@ function Review({ initial, onDiscard, onPublished }: { initial: MenuImport; onDi
           setSaveState(null);
           setError(caught instanceof Error ? caught.message : t("somethingWrong"));
         });
-    }, 700);
+    };
+    pendingSave.current = { timer: window.setTimeout(save, 700), save };
   };
 
   const mapItems = (update: (item: MenuImportItem) => MenuImportItem) => change(categories.map((category) => ({ ...category, items: category.items.map(update) })));
@@ -378,7 +417,7 @@ function Review({ initial, onDiscard, onPublished }: { initial: MenuImport; onDi
   const publish = async () => {
     setPublishing(true);
     setError(null);
-    window.clearTimeout(pendingSave.current);
+    cancelSave();
     try {
       const answer = await api<{ items: number }>(`${path}/publish`, { method: "POST", body: { id: initial.id, categories } });
       await onPublished(answer.items);
@@ -397,7 +436,7 @@ function Review({ initial, onDiscard, onPublished }: { initial: MenuImport; onDi
       </div>
 
       {asking.length ? (
-        <Card className="space-y-3 border-gold/40 bg-gold/10">
+        <div className="space-y-3 rounded-3xl border border-gold/40 bg-gold/10 p-4">
           <div>
             <h2 className="font-bold">{t("importAskCurrency")}</h2>
             <p className="text-sm text-muted">{fill(t("importAskCurrencyHint"), { count: asking.length })}</p>
@@ -420,7 +459,7 @@ function Review({ initial, onDiscard, onPublished }: { initial: MenuImport; onDi
               );
             })}
           </div>
-        </Card>
+        </div>
       ) : null}
 
       <div className="space-y-1.5 rounded-2xl bg-cedar-soft px-4 py-3 text-sm">
@@ -474,7 +513,7 @@ function Review({ initial, onDiscard, onPublished }: { initial: MenuImport; onDi
             disabled={publishing}
             onClick={() => {
               if (window.confirm(t("importDiscardConfirm"))) {
-                window.clearTimeout(pendingSave.current);
+                cancelSave();
                 void onDiscard();
               }
             }}
@@ -573,7 +612,7 @@ function ItemReview({
           <span className="block font-medium">
             <span aria-hidden>{item.emoji}</span> {pick(item.name) || "—"}
           </span>
-          {other && other !== pick(item.name) ? <bdi className="block text-xs text-muted">{other}</bdi> : null}
+          {other && other !== pick(item.name) ? <span className="block text-xs text-muted"><bdi>{other}</bdi></span> : null}
           {pick(item.description) ? (
             <span className="mt-0.5 line-clamp-2 text-sm text-muted">
               {item.descriptionWritten ? "✨ " : null}
@@ -601,7 +640,7 @@ function ItemReview({
           </div>
           {categories.length > 1 ? (
             <Field label={t("category")}>
-              <select value={categoryId} onChange={(event) => onMove(item, event.target.value)} className={inputClass}>
+              <select value={categoryId} onChange={(event) => onMove(item, event.target.value)} className={cn(inputClass, "min-h-11")}>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {pick(category.name)}
