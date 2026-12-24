@@ -2,7 +2,7 @@ import { handle, readJson } from "@/lib/api-handler";
 import { requireOwner } from "@/lib/auth";
 import { deleteStaff, updateStaff } from "@/lib/growth";
 
-/** Body: name, tables, active. */
+/** Body: name, role, tables, active. */
 export async function PATCH(request: Request, context: RouteContext<"/api/restaurants/[slug]/staff/[staffId]">) {
   const { slug, staffId } = await context.params;
   return handle(async () => {

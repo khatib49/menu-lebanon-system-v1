@@ -57,7 +57,7 @@ export type AdminOverview = {
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Top-level pages: a business's public link (tawla.app/<slug>) cannot take their names. */
-const reservedSlugs = ["admin", "login", "api", "dashboard", "discover", "signup", "wallet", "play", "menu", "help", "about", "terms", "privacy"];
+const reservedSlugs = ["admin", "login", "api", "dashboard", "staff", "discover", "signup", "wallet", "play", "menu", "help", "about", "terms", "privacy"];
 
 function summarize(store: Store, plans: Plan[], now: Date): EntitySummary {
   const since = now.getTime() - 30 * DAY;

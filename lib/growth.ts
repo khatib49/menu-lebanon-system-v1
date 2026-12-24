@@ -2,6 +2,7 @@ import { askClaude } from "./claude";
 import { beirutClock, isPromotionRunning } from "./promotions";
 import { addDays, endOfDay, normalizeCode, normalizePhone, randomCode, startOfDay } from "./rewards";
 import { issueVoucher, queueMessage } from "./retention";
+import { loginView, readRole, signOutEverywhere, staffRole } from "./staff-login";
 import { isUnconfirmed } from "./whatsapp-order";
 import {
   assertTable,
@@ -71,6 +72,7 @@ function takeTables(store: Store, staffId: string, tables: number[]): void {
   }
 }
 
+/** The staff with their tips and ratings, for the owner. Lists its fields one by one so a code's hash never leaves. */
 export function getStaff(slug: string): StaffView[] {
   const store = getStore(slug);
   const startOfToday = startOfDay(new Date()).toISOString();
@@ -78,7 +80,12 @@ export function getStaff(slug: string): StaffView[] {
     const payments = store.payments.filter((payment) => payment.staffId === member.id);
     const ratings = store.reviews.filter((review) => review.staffId === member.id && review.staffRating).map((review) => review.staffRating!);
     return {
-      ...member,
+      id: member.id,
+      name: member.name,
+      tables: member.tables,
+      active: member.active,
+      role: staffRole(member),
+      login: loginView(member),
       tipsToday: roundMoney(payments.filter((payment) => payment.createdAt >= startOfToday).reduce((sum, payment) => sum + payment.tip, 0)),
       tipsTotal: roundMoney(payments.reduce((sum, payment) => sum + payment.tip, 0)),
       ratings: ratings.length,
@@ -87,7 +94,7 @@ export function getStaff(slug: string): StaffView[] {
   });
 }
 
-export function addStaff(slug: string, body: Record<string, unknown>): Staff {
+export function addStaff(slug: string, body: Record<string, unknown>): StaffView {
   const store = getStore(slug);
   if (store.staff.length >= 100) {
     throw new StoreError("Up to 100 staff members");
@@ -96,13 +103,15 @@ export function addStaff(slug: string, body: Record<string, unknown>): Staff {
   if (name.length < 2) {
     throw new StoreError("Enter the name");
   }
-  const member: Staff = { id: newId("stf"), name, tables: readTables(store, body.tables), active: true };
+  const role = readRole(body.role ?? "waiter");
+  const member: Staff = { id: newId("stf"), name, role, tables: role === "waiter" ? readTables(store, body.tables) : [], active: true };
   takeTables(store, member.id, member.tables);
   store.staff.push(member);
-  return member;
+  return staffView(slug, member.id);
 }
 
-export function updateStaff(slug: string, staffId: string, body: Record<string, unknown>): Staff {
+/** Changing the role signs the person out everywhere: a kitchen screen must not turn into a waiter's. */
+export function updateStaff(slug: string, staffId: string, body: Record<string, unknown>): StaffView {
   const store = getStore(slug);
   const member = store.staff.find((candidate) => candidate.id === staffId);
   if (!member) {
@@ -112,15 +121,22 @@ export function updateStaff(slug: string, staffId: string, body: Record<string, 
   if (name.length < 2) {
     throw new StoreError("Enter the name");
   }
-  const tables = body.tables === undefined ? member.tables : readTables(store, body.tables);
+  const role = body.role === undefined ? staffRole(member) : readRole(body.role);
+  const tables = role === "kitchen" ? [] : body.tables === undefined ? member.tables : readTables(store, body.tables);
+  if (role !== staffRole(member)) {
+    member.role = role;
+    signOutEverywhere(member);
+  }
   member.name = name;
   member.tables = tables;
   if (body.active !== undefined) {
     member.active = Boolean(body.active);
   }
   takeTables(store, member.id, member.tables);
-  return member;
+  return staffView(slug, member.id);
 }
+
+const staffView = (slug: string, staffId: string): StaffView => getStaff(slug).find((member) => member.id === staffId)!;
 
 export function deleteStaff(slug: string, staffId: string): { deleted: true } {
   const store = getStore(slug);
