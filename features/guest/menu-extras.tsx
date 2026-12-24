@@ -11,6 +11,7 @@ import { unitPriceFor } from "@/lib/menu";
 import type { Allergen, BillView, MenuItem, Order } from "@/lib/types";
 import { useGuest } from "./guest-context";
 import { avoidList, deviceId, guestName, tasteHistory } from "./device";
+import { forgetDish, rememberOrder } from "./usual-memory";
 import { useOrderVenue, useWhatsappHandover, WhatsappSendButton, WhatsappSentPanel } from "./whatsapp-order";
 import { whatsappOrdering } from "@/lib/whatsapp-order";
 
@@ -467,7 +468,11 @@ export function TableCartSheet({
   };
 
   const url = `/api/restaurants/${slug}/tables/${table}/cart/send`;
-  const rememberMine = () => tasteHistory.add(slug, cart.lines.filter((line) => line.guestId === me).map((line) => line.itemId));
+  const rememberMine = () => {
+    const mine = cart.lines.filter((line) => line.guestId === me);
+    tasteHistory.add(slug, mine.map((line) => line.itemId));
+    rememberOrder(restaurant, mine);
+  };
 
   if (whatsapp.handover) {
     return (
@@ -503,6 +508,7 @@ export function TableCartSheet({
                         onClick={() =>
                           run(async () => {
                             await api(`/api/restaurants/${slug}/tables/${table}/cart?line=${line.id}&guest=${me}`, { method: "DELETE" });
+                            forgetDish(slug, line);
                             await refresh();
                           })
                         }

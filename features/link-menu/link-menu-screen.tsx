@@ -11,6 +11,7 @@ import { brandStyle } from "@/lib/brand-style";
 import { fill } from "@/lib/i18n";
 import type { MenuItem, PublicEntity } from "@/lib/types";
 import { Sheet } from "@/features/guest/menu-extras";
+import { TakeawayUsual } from "@/features/guest/usual";
 import { seedTableCart } from "@/features/guest/guest-context";
 import { SubmitRow, Field, fieldClass, Segmented } from "@/features/venue/venue-shell";
 import { TakeawayFields, placeTakeaway, takeawayBlocker, useTakeawayForm } from "@/features/venue/takeaway";
@@ -138,6 +139,8 @@ function LinkMenu({ entity }: { entity: PublicEntity }) {
           ) : null}
         </div>
       ) : null}
+
+      {canOrder ? <TakeawayUsual entity={entity} cart={cart} onReview={() => setCheckout(true)} className="px-4 pt-4" /> : null}
 
       <nav className="sticky top-0 z-10 mt-3 flex gap-2 overflow-x-auto bg-cream/95 px-4 py-3 backdrop-blur" aria-label={t("categories")}>
         {entity.categories.map((category) => (

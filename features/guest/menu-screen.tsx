@@ -13,8 +13,8 @@ import { fill } from "@/lib/i18n";
 import { basePrice } from "@/lib/menu";
 import { api } from "@/lib/api-client";
 import type { GuestAssistantReply } from "@/lib/assistant";
-import type { BillView, MenuCategory, MenuItem, Order } from "@/lib/types";
-import { abVariant, deviceId, guestName, isOffline, offlineQueue, tasteHistory } from "./device";
+import type { Allergen, BillView, MenuCategory, MenuItem, Order } from "@/lib/types";
+import { abVariant, deviceId, guestName, isOffline, offlineQueue } from "./device";
 import {
   AllergenChips,
   BarcodeScanButton,
@@ -35,6 +35,8 @@ import { DishViewer } from "./dish-viewer";
 import { QuickAddButton } from "./quick-add";
 import { ItemChoices, QuantityStepper } from "./item-choices";
 import { RewardsOfferPopup } from "./rewards";
+import { TableUsual } from "./usual";
+import { noteOrder } from "./usual-memory";
 import { CallWaiterButton } from "./service";
 import { checkDishes, useOrderVenue, useWhatsappHandover, WhatsappSendButton, WhatsappSentPanel } from "./whatsapp-order";
 import { whatsappOrdering } from "@/lib/whatsapp-order";
@@ -42,6 +44,9 @@ import { whatsappOrdering } from "@/lib/whatsapp-order";
 type MenuActions = {
   openItem: (item: MenuItem) => void;
   view3d: (item: MenuItem) => void;
+  openCart: () => void;
+  /** Dishes are waiting in the table's shared order. */
+  tableIsOrdering: boolean;
 };
 
 const MenuActionsContext = createContext<MenuActions | null>(null);
@@ -78,7 +83,11 @@ function MenuFrame({ children }: { children: ReactNode }) {
   const [sentFromTable, setSentFromTable] = useState(false);
   const { cart: tableCart, refresh: refreshTableCart } = useTableCart();
   const { setBill, refreshOrders } = useGuest();
-  const actions = useMemo<MenuActions>(() => ({ openItem: setSelectedItem, view3d: setViewerItem }), []);
+  const tableIsOrdering = tableCart.lines.length > 0;
+  const actions = useMemo<MenuActions>(
+    () => ({ openItem: setSelectedItem, view3d: setViewerItem, openCart: () => setCartOpen(true), tableIsOrdering }),
+    [tableIsOrdering],
+  );
 
   const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const cartTotal = cart.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
@@ -226,6 +235,7 @@ export function MenuScreen() {
         </section>
       ) : (
         <>
+          <UsualSection avoid={avoid} />
           {picks ? (
             <section className="pt-6">
               <SectionTitle icon={<Sparkles className="size-5 text-gold" />} title={fill(t("becauseYouLiked"), { dish: pick(picks.because.name) })} />
@@ -283,6 +293,12 @@ export function MenuScreen() {
       )}
     </MenuFrame>
   );
+}
+
+/** A returning guest's last order comes before anything else on the menu. */
+function UsualSection({ avoid }: { avoid: Allergen[] }) {
+  const { openCart, tableIsOrdering } = useMenuActions();
+  return <TableUsual avoid={avoid} tableIsOrdering={tableIsOrdering} onReview={openCart} />;
 }
 
 function SectionTitle({ title, icon }: { title: string; icon?: ReactNode }) {
@@ -771,15 +787,7 @@ function CartSheet({ onClose, onShared }: { onClose: () => void; onShared: () =>
     guestName: name.trim() || undefined,
   }));
 
-  /** Counts orders for the dishes in a photo test, and remembers the guest's taste. */
-  const afterOrder = () => {
-    tasteHistory.add(slug, cart.map((line) => line.itemId));
-    for (const line of cart) {
-      if (restaurant.items.find((item) => item.id === line.itemId)?.photoB) {
-        void api(`/api/restaurants/${slug}/ab`, { method: "POST", body: { itemId: line.itemId, variant: abVariant(line.itemId), event: "order" } }).catch(() => undefined);
-      }
-    }
-  };
+  const afterOrder = () => noteOrder(restaurant, cart);
 
   const shareWithTable = async () => {
     if (!name.trim()) {

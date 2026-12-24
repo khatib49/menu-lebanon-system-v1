@@ -21,6 +21,8 @@ export type TakeawayCart = {
   /** How many of a dish are in the basket, whatever the options. */
   countOf: (itemId: string) => number;
   add: (line: ChosenLine) => void;
+  /** Several dishes at once ("Your usual"). */
+  addAll: (lines: ChosenLine[]) => void;
   /** The "+" on a dish without required choices: one more with the default options. */
   addDefault: (item: MenuItem) => void;
   /** The "−" on a dish: one less of its latest line. */
@@ -62,17 +64,23 @@ export function useTakeawayCart(slug: string, items: MenuItem[]): TakeawayCart {
   );
 
   return useMemo<TakeawayCart>(() => {
-    const add = (line: ChosenLine) => {
-      const lineKey = cartLineKey(line);
-      const existing = lines.find((candidate) => candidate.key === lineKey);
-      save(existing ? lines.map((candidate) => (candidate.key === lineKey ? { ...candidate, quantity: candidate.quantity + line.quantity } : candidate)) : [...lines, { ...line, key: lineKey }]);
+    const addAll = (added: ChosenLine[]) => {
+      const next = new Map(lines.map((line) => [line.key, line]));
+      for (const line of added) {
+        const lineKey = cartLineKey(line);
+        const existing = next.get(lineKey);
+        next.set(lineKey, existing ? { ...existing, quantity: existing.quantity + line.quantity } : { ...line, key: lineKey });
+      }
+      save([...next.values()]);
     };
+    const add = (line: ChosenLine) => addAll([line]);
     return {
       lines,
       count: lines.reduce((sum, line) => sum + line.quantity, 0),
       total: Math.round(lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0) * 100) / 100,
       countOf: (itemId) => lines.filter((line) => line.itemId === itemId).reduce((sum, line) => sum + line.quantity, 0),
       add,
+      addAll,
       addDefault: (item) => {
         const optionIds = defaultOptionIds(item);
         add({ itemId: item.id, quantity: 1, optionIds, unitPrice: unitPriceFor(item, optionIds) });
