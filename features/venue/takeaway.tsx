@@ -10,6 +10,7 @@ import { fill } from "@/lib/i18n";
 import { missingForMinimum, pickupSlots, takeawaySettings, takeawayStatus } from "@/lib/takeaway-rules";
 import type { Order, PublicEntity, WhishInstructions } from "@/lib/types";
 import { guestName, wallet } from "@/features/guest/device";
+import { rememberOrder } from "@/features/guest/usual-memory";
 import { Field, fieldClass } from "./venue-shell";
 
 export type PayWith = "cash" | "whish";
@@ -146,6 +147,7 @@ export async function placeTakeaway(
     body: { name: form.name, phone: form.phone, at: form.at || undefined, payWith: form.payWith, fromLink, lines, car: form.curbside ? form.car : undefined },
   });
   guestName.set(form.name);
+  rememberOrder(entity, lines);
   wallet.add({
     slug: entity.slug,
     business: entity.name,

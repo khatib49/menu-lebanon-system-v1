@@ -185,6 +185,17 @@ The shared table order goes the same way. The message uses current prices, and a
 first. With no connection to Tawla, WhatsApp still opens and the order reaches the board later. Takeaway orders still come to
 the board only. The rules are in `lib/whatsapp-order.ts`.
 
+**Your usual.** A guest who comes back finds what they had last time at the top of the menu, with today's prices, and
+orders it again. It shows at the table, on the menu link and on the pick-up page, from their second visit on.
+- Where table orders go through WhatsApp, one tap opens WhatsApp with the order written out. That happens only when the
+  card shows the whole order (up to 4 dishes), nothing on it changed, and there is no other order to join.
+- Otherwise the tap fills the cart and opens it, so nothing reaches the kitchen before the guest has seen it.
+- Sold-out and removed dishes, changed prices and choices, and dishes with an allergen the guest avoids are named on the card.
+- Orders less than 3 hours apart are one visit. The × on the card forgets the order.
+
+The order is kept on the guest's phone, not on the server: in the browser's storage, with a copy in a cookie because iPhones
+clear that storage after 7 days without a visit. The rules are in `lib/usual.ts`.
+
 **Mini games.** Four original games to play while waiting, at `/r/<business>/play`:
 - **Falafel Hop**: tap to hop between cedars and vines.
 - **Olive Trail**: a snake-style olive line.
@@ -197,7 +208,7 @@ it can claim one loyalty stamp per order.
 
 ## Tests
 
-The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules, `tests/whatsapp.test.mjs` for WhatsApp ordering) drive a running server through ordering, the kitchen, every way to pay,
+The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules, `tests/whatsapp.test.mjs` for WhatsApp ordering, `tests/usual.test.mjs` for "Your usual") drive a running server through ordering, the kitchen, every way to pay,
 reward codes, table service, uploads, the AI endpoints and every page. Without `DATABASE_URL` data is kept in memory, so test a fresh server:
 
 ```bash

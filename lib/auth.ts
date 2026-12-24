@@ -49,7 +49,7 @@ function encodeSession(session: Session): string {
   return `${value}.${sign(value)}`;
 }
 
-function readCookie(request: Request, name: string): string | undefined {
+export function readCookie(request: Request, name: string): string | undefined {
   const header = request.headers.get("cookie") ?? "";
   for (const part of header.split(";")) {
     const [key, ...rest] = part.trim().split("=");
@@ -170,7 +170,7 @@ export function setOwnerPassword(slug: string, password = generatePassword()): s
   return password;
 }
 
-function secureFlag(request: Request): string {
+export function secureFlag(request: Request): string {
   const proto = request.headers.get("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "");
   return proto === "https" ? "; Secure" : "";
 }

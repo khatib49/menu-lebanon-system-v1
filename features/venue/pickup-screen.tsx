@@ -15,6 +15,7 @@ import { useTakeawayCart } from "./takeaway-cart";
 import { BasketLines, TakeawayDishRow } from "./takeaway-menu";
 import { DishSheet } from "@/features/guest/item-choices";
 import { Sheet } from "@/features/guest/menu-extras";
+import { TakeawayUsual } from "@/features/guest/usual";
 import { WhishPanel, type WhishState } from "./whish-panel";
 
 /** Order ahead and pick up at the counter; then follow the order until it is ready. */
@@ -68,6 +69,7 @@ function PickupOrder({ entity, onPlaced }: { entity: PublicEntity; onPlaced: (or
     <>
       <p className="text-sm text-muted">{t("pickupIntro")}</p>
       <TakeawayNotice entity={entity} />
+      <TakeawayUsual entity={entity} cart={cart} onReview={() => setReviewing(true)} />
       {entity.categories.map((category) => {
         const inCategory = items.filter((item) => item.categoryId === category.id);
         return inCategory.length ? (
