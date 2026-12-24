@@ -63,7 +63,7 @@ npm run dev                              # http://localhost:3000
   see the menu but every feature stops until a payment is recorded. Subscription payments are recorded by hand; no
   card is charged for subscriptions yet.
 - **Sign-in** (`lib/auth.ts`): HttpOnly signed cookie sessions, scrypt password hashes, and a lock after 5 wrong
-  passwords. Owners only reach their own business; the super admin reaches all of them.
+  passwords. Owners only reach their own business; the super admin reaches all of them; staff only reach their own screen.
 
 ## Owner: menu, offers and brand
 
@@ -130,7 +130,7 @@ page, with its items and the other categories one tap away (`/r/<slug>/t/<table>
     for the slowest hours from the order history
   - service switches, WhatsApp number and Google review link, and stamp card rules
   - stamp, review and gift card figures, photo A/B test results, and the referral link
-- **Staff**: waiters, their tables, and their tips and ratings.
+- **Staff**: waiters and kitchen, their logins, each waiter's tables, and their tips and ratings. See "Staff logins" below.
 - Menu editor: allergens, story, video, prep time, barcode, combo items, and a test photo B.
 - Brand page: ready-made themes.
 - Overview: a quick edit of today's dollar rate.
@@ -210,6 +210,27 @@ Opened dishes (`lib/dish-views.ts`) are a number per dish and day, kept for 13 w
 visit and sends only the dish; the list of what it opened stays on the phone. People signed in to a dashboard don't count.
 Views wait in memory and are saved together at most every 5 minutes, so a restart or deploy can lose the last few minutes.
 
+**Staff logins** (every plan with ordering). On the **Staff** page the owner adds someone as *waiter* or *kitchen* and taps
+**Give a login**: a sign-in name and an 8-digit code, shown once, to copy or send on WhatsApp with the link
+(`/login/<business>`). No email address is needed. They land on `/staff/<business>`:
+
+| | Waiter | Kitchen |
+| --- | --- | --- |
+| Sees | Table calls, orders on their way, every table's bill (own tables first), cash to collect, their own tips today | Orders to cook with choices and notes; takeaway by its code and pick-up time. No prices, payments or customer details |
+| Does | Marks calls handled and orders served; clears a table once its bill is paid | Starts an order and marks it ready |
+
+Everything else stays with the owner: cancelling an order, confirming Whish payments and WhatsApp orders, handing over takeaway
+(it records the cash), sales, other people's tips, customers, the menu and all settings.
+
+- `lib/staff-board.ts` is all a staff login reaches, under `/api/restaurants/<business>/shift`. Every owner route refuses staff
+  (`requireOwner`), so a new route is closed to them until someone opens it. A test walks through all of them, and fails on a
+  route that checks nobody.
+- Switching a login off, a new code, **Sign out everywhere**, a changed role or removing the person ends its sessions at the
+  next request (the screens ask every 4 seconds).
+- A waiter stays signed in for 16 hours. The kitchen's shared screen stays signed in for 30 days.
+- 5 wrong codes lock that login for 5 minutes on that connection; 30 from anywhere lock it for 15. A new code unlocks it.
+- *On shift* only decides who gets a table's tips and ratings; it doesn't affect signing in.
+
 **Mini games.** Four original games to play while waiting, at `/r/<business>/play`:
 - **Falafel Hop**: tap to hop between cedars and vines.
 - **Olive Trail**: a snake-style olive line.
@@ -222,7 +243,7 @@ it can claim one loyalty stamp per order.
 
 ## Tests
 
-The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules, `tests/whatsapp.test.mjs` for WhatsApp ordering, `tests/usual.test.mjs` for "Your usual", `tests/insights.test.mjs` for the insights page) drive a running server through ordering, the kitchen, every way to pay,
+The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules, `tests/whatsapp.test.mjs` for WhatsApp ordering, `tests/usual.test.mjs` for "Your usual", `tests/insights.test.mjs` for the insights page, `tests/staff.test.mjs` for staff logins and what they are refused) drive a running server through ordering, the kitchen, every way to pay,
 reward codes, table service, uploads, the AI endpoints and every page. Without `DATABASE_URL` data is kept in memory, so test a fresh server:
 
 ```bash
@@ -337,5 +358,6 @@ Next.js (App Router) + React + TypeScript + Tailwind CSS. The API routes live in
 - Game scores are reported by the guest's browser, so a stamp from a game is limited to one per recent order.
 - A wrong menu link shows a "could not be found" page marked noindex, but answers HTTP 200 (a limit of
   streamed pages in Next.js).
-- One sign-in per business (the owner); staff accounts with roles are not built yet.
+- One owner sign-in per business. Waiters and the kitchen have their own (see "Staff logins"); there is no manager or cashier
+  role yet. An owner's session can't be ended early, and only the super admin can set a new owner password.
 - Subscription payments are recorded by the super admin; online billing is not connected.

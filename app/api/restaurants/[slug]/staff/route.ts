@@ -10,7 +10,7 @@ export async function GET(request: Request, context: RouteContext<"/api/restaura
   });
 }
 
-/** Body: name, tables. */
+/** Body: name, role (waiter or kitchen), tables. */
 export async function POST(request: Request, context: RouteContext<"/api/restaurants/[slug]/staff">) {
   const { slug } = await context.params;
   return handle(async () => {

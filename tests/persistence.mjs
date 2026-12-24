@@ -166,6 +166,10 @@ describe("data saved in Postgres", () => {
     });
     saved.newSlug = signup.data.slug;
 
+    const { data: member } = await call(`${api}/staff`, { method: "POST", body: { name: "Karim", role: "kitchen" }, cookie });
+    saved.staffId = member.id;
+    saved.staffLogin = (await call(`${api}/staff/${member.id}/login`, { method: "POST", cookie })).data;
+
     await crashServer();
   });
 
@@ -201,6 +205,23 @@ describe("data saved in Postgres", () => {
 
     await signIn("/api/auth/login", { email: saved.email, password: "long enough" });
     await call(`${base}/api/restaurants/${saved.newSlug}`);
+  });
+
+  test("a staff login survives, and staff saved before logins existed are waiters who can be given one", async () => {
+    await crashServer();
+    await db.query(`update tawla_venues set data = jsonb_set(data, '{staff,1}', $1::jsonb), version = version + 1 where slug = 'beit-beirut'`, [
+      JSON.stringify({ id: "stf_old", name: "Hadi", tables: [2], active: true }),
+    ]);
+    await startServer();
+    const signInStaff = ({ username, code }) => signIn("/api/auth/staff-login", { slug: "beit-beirut", name: username, code });
+    const kitchen = await signInStaff(saved.staffLogin);
+    assert.equal((await call(`${api}/shift`, { cookie: kitchen })).data.me.role, "kitchen");
+
+    const cookie = await owner();
+    const { staff } = (await call(`${api}/staff`, { cookie })).data;
+    assert.deepEqual(staff.map(({ id, role, login }) => [id, role, Boolean(login)]), [[saved.staffId, "kitchen", true], ["stf_old", "waiter", false]]);
+    const waiter = await signInStaff((await call(`${api}/staff/stf_old/login`, { method: "POST", cookie })).data);
+    assert.deepEqual((await call(`${api}/shift`, { cookie: waiter })).data.floor.myTables, [2]);
   });
 
   test("a copy saved by another server is never overwritten: this server takes it", async () => {

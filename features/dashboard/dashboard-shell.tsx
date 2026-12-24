@@ -10,6 +10,7 @@ import { ApiError, api } from "@/lib/api-client";
 import { fill } from "@/lib/i18n";
 import type { FeatureKey } from "@/lib/types";
 import { useSignOut } from "@/features/auth/login-screen";
+import type { Session } from "@/lib/auth";
 import type { DashboardData } from "@/lib/types";
 import { ServiceAlerts } from "./service-alerts";
 
@@ -45,8 +46,12 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
         .catch((error: unknown) => {
           // Not signed in (or another business's owner): go to the sign-in page and come back here after.
           if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-            router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
-            return;
+            const signIn = () => router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+            // A waiter or the kitchen has a screen of their own.
+            return api<{ session: Session | null }>("/api/auth/me").then(
+              ({ session }) => (session?.role === "staff" ? router.replace(`/staff/${session.slug}`) : signIn()),
+              signIn,
+            );
           }
           setFailed(true);
         }),
@@ -57,7 +62,11 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
   useEffect(() => {
     void load();
     const interval = window.setInterval(load, 4000);
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearInterval(interval);
+      // Next.js keeps a page it left: after signing out, nobody finds the figures there.
+      setData(null);
+    };
   }, [load]);
 
   // On phones the navigation is a scrolling row: keep the current page's link in view.

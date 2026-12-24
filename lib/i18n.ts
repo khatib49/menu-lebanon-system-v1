@@ -3,6 +3,7 @@ import { importDictionary } from "./i18n-import";
 import { insightsDictionary } from "./i18n-insights";
 import { linkDictionary } from "./i18n-link";
 import { openingDictionary } from "./i18n-opening";
+import { staffDictionary } from "./i18n-staff";
 import { uxDictionary } from "./i18n-ux";
 import { platformDictionary } from "./i18n-platform";
 import type { Locale } from "./types";
@@ -13,6 +14,7 @@ const dictionary = {
   ...importDictionary,
   ...insightsDictionary,
   ...linkDictionary,
+  ...staffDictionary,
   ...uxDictionary,
   ...openingDictionary,
   appName: { ar: "طاولة", en: "Tawla" },

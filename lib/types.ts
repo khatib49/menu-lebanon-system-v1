@@ -693,12 +693,76 @@ export type TablePerson = { customerId: string; name: string; birthdaySoon: bool
 export type Staff = {
   id: string;
   name: string;
-  /** Tables this person serves. */
+  /** Tables this person serves (waiters only). */
   tables: number[];
+  /** On shift: tips and ratings of their tables go to them. Signing in is separate, see `login`. */
   active: boolean;
+  /** Missing on people added before staff logins existed: they are waiters. */
+  role?: StaffRole;
+  /** Missing until the owner gives them a login (see lib/staff-login.ts). */
+  login?: StaffLogin;
 };
 
-export type StaffView = Staff & { tipsToday: number; tipsTotal: number; ratings: number; averageRating: number | null };
+/** What a staff login may see and do is in lib/staff-board.ts. */
+export type StaffRole = "waiter" | "kitchen";
+
+/** Never sent to a browser: the owner sees `StaffView`. */
+export type StaffLogin = {
+  /** What they type to sign in, unique within the business. */
+  username: string;
+  codeHash: string;
+  enabled: boolean;
+  /** Part of every session of this login. A new value signs all of them out at once. */
+  sessionKey: string;
+  lastSignInAt?: string;
+};
+
+export type StaffView = Omit<Staff, "role" | "login"> & {
+  role: StaffRole;
+  login: Pick<StaffLogin, "username" | "enabled" | "lastSignInAt"> | null;
+  tipsToday: number;
+  tipsTotal: number;
+  ratings: number;
+  averageRating: number | null;
+};
+
+/** An order as staff see it: no prices, no payment, no customer details, and no id (guest pages open orders by id). */
+export type StaffOrder = {
+  number: number;
+  table: number;
+  status: OrderStatus;
+  lines: Array<Pick<OrderLine, "name" | "modifiers" | "quantity" | "note">>;
+  createdAt: string;
+  /** Takeaway: the code the guest shows, and the pick-up time they chose. */
+  takeaway?: { code: string; at?: string };
+};
+
+export type StaffCall = Pick<ServiceRequest, "id" | "table" | "type" | "personName" | "timing" | "note" | "createdAt">;
+
+/** A table's bill as its waiter needs it: what to bring, what is left to pay, and cash to collect. */
+export type StaffTable = {
+  table: number;
+  bill: {
+    status: Bill["status"];
+    lines: Array<Pick<BillLine, "id" | "name" | "modifiers" | "quantity" | "unitPrice" | "guestName">>;
+    discount: number;
+    total: number;
+    paid: number;
+    remaining: number;
+    /** Whish payments the owner still has to confirm. */
+    awaiting: number;
+    cash: Array<{ id: string; total: number; change: number; createdAt: string }>;
+  } | null;
+};
+
+/** Everything the staff screen shows, already limited to the person's role. */
+export type StaffBoard = {
+  place: { name: LocalizedText; logo?: string };
+  me: { name: string; role: StaffRole };
+  orders: StaffOrder[];
+  /** Waiters only. */
+  floor?: { myTables: number[]; tipsToday: number; lbpRate: number; calls: StaffCall[]; tables: StaffTable[] };
+};
 
 export type PromotionTarget = { kind: "all" } | { kind: "categories"; ids: string[] } | { kind: "items"; ids: string[] };
 

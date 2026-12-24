@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { LockKeyhole } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Button, Card, LanguageToggle, Logo } from "@/components/ui";
 import { api } from "@/lib/api-client";
 
-const field = "mt-1.5 w-full rounded-2xl border border-sand bg-white px-4 py-3 text-sm outline-none focus:border-cedar";
+export const field = "mt-1.5 w-full rounded-2xl border border-sand bg-white px-4 py-3 text-sm outline-none focus:border-cedar";
 
 /** Only same-site paths are followed after sign-in. */
 function safeNext(value: string | null, fallback: string): string {
@@ -24,6 +24,16 @@ export function LoginScreen({ mode }: { mode: "owner" | "super" }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Next.js keeps a page it left, with what was typed in it. Forget it, so the next person to use this phone doesn't
+  // find the last one's password here after signing out.
+  useEffect(
+    () => () => {
+      setPassword("");
+      setBusy(false);
+    },
+    [],
+  );
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -98,6 +108,7 @@ export function LoginScreen({ mode }: { mode: "owner" | "super" }) {
             <p>demo1234</p>
           </div>
         ) : null}
+        {mode === "owner" ? <p className="text-center text-xs text-muted">{t("staffUseYourLink")}</p> : null}
       </Card>
       <Link href={mode === "super" ? "/login" : "/admin/login"} className="text-xs text-muted hover:underline">
         {mode === "super" ? t("ownerSignIn") : t("superAdminSignIn")}
