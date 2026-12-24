@@ -192,12 +192,6 @@ npm run build && SUPER_ADMIN_PASSWORD=test npm start   # terminal 1
 SUPER_ADMIN_PASSWORD=test npm test                     # terminal 2 (BASE_URL=http://localhost:3000 by default)
 ```
 
-The menu import has its own test, with a stand-in for the Claude API, so it needs no key (it starts its own server):
-
-```bash
-npm run build && npm run test:import
-```
-
 The same tests pass against a server that saves to Postgres (start it with `DATABASE_URL` set to an empty database).
 `tests/persistence.mjs` checks the saving itself: it starts its own servers, crashes one, and checks that orders, menu
 edits, uploads (through a stand-in for Supabase Storage) and sign-ups are still there. It **empties** the database it is
@@ -206,6 +200,12 @@ given, so use a throwaway one:
 ```bash
 npm run build
 TAWLA_TEST_DATABASE_URL=postgres://user:password@localhost:5432/tawla_test npm run test:persistence
+```
+
+The menu import has its own test, with a stand-in for the Claude API, so it needs no key (it starts its own server):
+
+```bash
+npm run build && npm run test:import
 ```
 
 ## Customer retention
