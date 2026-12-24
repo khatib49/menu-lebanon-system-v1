@@ -77,6 +77,60 @@ export type MenuCategory = {
   banner?: string;
 };
 
+/** Why a price in an imported menu needs a look: it is left empty unless the AI read it clearly. */
+export type ImportPriceNote =
+  /** No price is printed next to the dish. */
+  | "missing"
+  /** A price is printed but the AI could not read it with confidence. */
+  | "unclear"
+  /** Printed in a currency the app does not use. */
+  | "other-currency"
+  /** A bare number: the owner says whether the menu is in dollars or pounds. */
+  | "ask-currency"
+  /** Worked out from Lebanese pounds with the business's rate. */
+  | "from-lbp";
+
+export type MenuImportItem = {
+  id: string;
+  /** Ticked: goes on the menu when the owner publishes. */
+  include: boolean;
+  name: LocalizedText;
+  description: LocalizedText;
+  /** The menu had no description, so the AI wrote this one. */
+  descriptionWritten: boolean;
+  emoji: string;
+  /** US dollars; null until it is known. */
+  price: number | null;
+  /** The price exactly as printed, for the owner to compare. */
+  printedPrice: string;
+  priceNote?: ImportPriceNote;
+  /** The bare number read from the menu, while its currency is not known. */
+  amount?: number;
+};
+
+export type MenuImportCategory = { id: string; name: LocalizedText; items: MenuImportItem[] };
+
+export type MenuImportError =
+  /** The AI is not set up on this server. */
+  | "off"
+  | "busy"
+  /** The files are not a menu, or nothing could be read. */
+  | "unreadable"
+  /** More dishes than fit in one import. */
+  | "too-long"
+  /** The server restarted while reading. */
+  | "interrupted"
+  | "failed";
+
+/** A menu read by the AI from photos or a PDF. Guests see none of it until the owner publishes it. */
+export type MenuImport = {
+  id: string;
+  status: "reading" | "review" | "failed";
+  startedAt: string;
+  error?: MenuImportError;
+  categories: MenuImportCategory[];
+};
+
 /** Kind of business. It sets the words the app uses (menu or products, table or counter) and the defaults. */
 export type BusinessType = "restaurant" | "cafe" | "bakery" | "bar" | "pharmacy" | "retail" | "other";
 

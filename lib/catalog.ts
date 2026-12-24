@@ -299,7 +299,11 @@ function readCategory(body: Record<string, unknown>, current?: MenuCategory): Om
 }
 
 export function addCategory(slug: string, body: Record<string, unknown>): MenuCategory {
-  const entity = getRestaurant(slug);
+  return appendCategory(getRestaurant(slug), body);
+}
+
+/** Adds a category to this copy of the business (the menu import works on a copy, see lib/menu-import.ts). */
+export function appendCategory(entity: Restaurant, body: Record<string, unknown>): MenuCategory {
   if (entity.categories.length >= 30) {
     throw new StoreError("A menu can have up to 30 categories");
   }
@@ -431,7 +435,11 @@ function applyItemFields(entity: Restaurant, item: MenuItem, body: Record<string
 }
 
 export function addItem(slug: string, body: Record<string, unknown>): MenuItem {
-  const entity = getRestaurant(slug);
+  return appendItem(getRestaurant(slug), body);
+}
+
+/** Adds an item to this copy of the business (the menu import works on a copy, see lib/menu-import.ts). */
+export function appendItem(entity: Restaurant, body: Record<string, unknown>): MenuItem {
   if (entity.items.length >= 500) {
     throw new StoreError("A menu can have up to 500 items");
   }

@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test --test-concurrency=1 'tests/*.test.mjs'",
-    "test:persistence": "node --test tests/persistence.mjs"
+    "test:persistence": "node --test tests/persistence.mjs",
+    "test:import": "node --test tests/menu-import.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

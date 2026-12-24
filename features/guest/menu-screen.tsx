@@ -163,7 +163,7 @@ export function MenuScreen() {
   const { t, pick } = useLocale();
   const { restaurant, basePath, words } = useGuest();
   const [query, setQuery] = useState("");
-  const { avoid, toggle, safe } = useAvoid();
+  const { avoid, toggle, safe, unlisted } = useAvoid();
   const picks = useTastePicks();
   const visible = restaurant.items.filter(safe);
   const normalizedQuery = query.trim().toLowerCase();
@@ -213,7 +213,7 @@ export function MenuScreen() {
           </button>
         </label>
       </div>
-      {showFilters ? <AllergenChips avoid={avoid} toggle={toggle} hidden={restaurant.items.length - visible.length} /> : null}
+      {showFilters ? <AllergenChips avoid={avoid} toggle={toggle} hidden={restaurant.items.length - visible.length} unlisted={unlisted(visible)} /> : null}
 
       {normalizedQuery ? (
         <section className="space-y-3 px-4 pt-5">
@@ -450,7 +450,7 @@ export function CategoryScreen({ params }: { params: Promise<{ category: string 
   const { t, pick } = useLocale();
   const { restaurant, basePath, has } = useGuest();
   const [viewMode, setView] = useState<"list" | "3d">("list");
-  const { avoid, toggle, safe } = useAvoid();
+  const { avoid, toggle, safe, unlisted } = useAvoid();
   const category = restaurant.categories.find((candidate) => candidate.id === categoryId);
   const allItems = restaurant.items.filter((item) => item.categoryId === categoryId);
   const items = allItems.filter(safe);
@@ -537,7 +537,7 @@ export function CategoryScreen({ params }: { params: Promise<{ category: string 
         )}
       </div>
 
-      <AllergenChips avoid={avoid} toggle={toggle} hidden={allItems.length - items.length} />
+      <AllergenChips avoid={avoid} toggle={toggle} hidden={allItems.length - items.length} unlisted={unlisted(items)} />
       <div className="px-4 pt-4">
         {view === "list" ? (
           <div className="space-y-3">
