@@ -84,6 +84,9 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
     { href: `${base}/plan`, label: t("planAndSettings"), icon: CreditCard, badge: 0 },
   ];
 
+  // The menu import is a page under the menu: its link stays highlighted.
+  const isCurrent = (href: string) => pathname === href || (href !== base && pathname.startsWith(`${href}/`));
+
   return (
     <div className="flex min-h-dvh flex-col bg-cream lg:flex-row">
       <aside className="no-print flex shrink-0 flex-col gap-6 border-b border-sand bg-white p-4 lg:w-64 lg:border-b-0 lg:border-e lg:p-6">
@@ -113,11 +116,11 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
             <Link
               key={href}
               href={href}
-              ref={pathname === href ? activeLink : undefined}
-              aria-current={pathname === href ? "page" : undefined}
+              ref={isCurrent(href) ? activeLink : undefined}
+              aria-current={isCurrent(href) ? "page" : undefined}
               className={cn(
                 "flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium",
-                pathname === href ? "bg-cedar text-white" : "text-ink hover:bg-sand/60",
+                isCurrent(href) ? "bg-cedar text-white" : "text-ink hover:bg-sand/60",
               )}
             >
               <Icon className="size-4" />

@@ -25,19 +25,37 @@ type AskOptions = {
   schema?: Record<string, unknown>;
 };
 
+const requestFor = ({ system, messages, effort, schema }: AskOptions, maxTokens: number) => ({
+  model: "claude-opus-5-5",
+  max_tokens: maxTokens,
+  betas: ["server-side-fallback-2026-07-01" as const],
+  fallbacks: "default" as const,
+  output_config: { effort, ...(schema ? { format: { type: "json_schema" as const, schema } } : {}) },
+  system: [{ type: "text" as const, text: system, cache_control: { type: "ephemeral" as const } }],
+  messages,
+});
+
 /** Sends one assistant turn to Claude and returns the answer text. */
-export async function askClaude({ system, messages, effort, schema }: AskOptions): Promise<string> {
+export async function askClaude(options: AskOptions): Promise<string> {
+  const response = await send((client) => client.beta.messages.create({ ...requestFor(options, 16000), stream: false }));
+  return textOf(response);
+}
+
+/**
+ * For answers that can run long, such as a whole menu. Streams, so a reply that takes minutes does not time out,
+ * and says when the answer was cut off so the caller never uses half of it.
+ */
+export async function askClaudeLong(options: AskOptions & { maxTokens: number; signal: AbortSignal }): Promise<{ text: string; cutOff: boolean }> {
+  const response = await send((client) =>
+    client.beta.messages.stream(requestFor(options, options.maxTokens), { signal: options.signal }).finalMessage(),
+  );
+  return { text: textOf(response), cutOff: response.stop_reason !== "end_turn" };
+}
+
+async function send(run: (client: Anthropic) => Promise<Anthropic.Beta.BetaMessage>): Promise<Anthropic.Beta.BetaMessage> {
   let response: Anthropic.Beta.BetaMessage;
   try {
-    response = await getClient().beta.messages.create({
-      model: "claude-opus-5-5",
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort, ...(schema ? { format: { type: "json_schema", schema } } : {}) },
-      system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-      messages,
-    });
+    response = await run(getClient());
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
       throw new StoreError("The AI assistant is not configured correctly (check ANTHROPIC_API_KEY).", 503);
@@ -57,7 +75,10 @@ export async function askClaude({ system, messages, effort, schema }: AskOptions
   if (response.stop_reason === "refusal") {
     throw new StoreError("The assistant can't help with that request.", 422);
   }
+  return response;
+}
 
+function textOf(response: Anthropic.Beta.BetaMessage): string {
   return response.content
     .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === "text")
     .map((block) => block.text)

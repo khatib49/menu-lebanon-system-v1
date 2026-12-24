@@ -314,6 +314,23 @@ describe("AI assistants", () => {
   });
 });
 
+describe("menu import without an AI key", { skip: Boolean(process.env.ANTHROPIC_API_KEY) }, () => {
+  test("says it is off and leaves the menu alone (tests/menu-import.mjs covers the rest)", async () => {
+    const before = (await ok("", { as: null })).items.length;
+    const form = new FormData();
+    form.append("files", new Blob(["%PDF-1.4"]), "menu.pdf");
+    assert.equal((await ok("/menu/import", { method: "POST", form })).import.status, "reading");
+    let current;
+    for (let attempt = 0; attempt < 50 && (!current || current.status === "reading"); attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      current = (await ok("/menu/import")).import;
+    }
+    assert.deepEqual([current.status, current.error], ["failed", "off"]);
+    await ok("/menu/import", { method: "DELETE" });
+    assert.equal((await ok("", { as: null })).items.length, before);
+  });
+});
+
 describe("sign-in and access", () => {
   test("owner APIs need the owner's session; guest APIs stay public", async () => {
     await fails("/dashboard", { as: null }, 401);
@@ -551,6 +568,7 @@ describe("pages", () => {
     `/dashboard/${slug}`,
     `/dashboard/${slug}/orders`,
     `/dashboard/${slug}/menu`,
+    `/dashboard/${slug}/menu/import`,
     `/dashboard/${slug}/tables`,
     `/dashboard/${slug}/customers`,
     `/dashboard/${slug}/brand`,

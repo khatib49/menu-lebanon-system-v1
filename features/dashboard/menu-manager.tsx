@@ -12,6 +12,7 @@ import { basePrice } from "@/lib/menu";
 import type { Allergen, LocalizedText, MenuCategory, MenuItem } from "@/lib/types";
 import { allergenKeys, allergenLabel } from "@/features/guest/menu-extras";
 import { useDashboard } from "./dashboard-shell";
+import { MenuImportLink } from "./menu-import-link";
 import { BilingualInput, Dialog, ErrorNote, Field, ImageField, inputClass, Switch } from "./form-kit";
 
 const tagKeys = ["vegetarian", "spicy", "gluten-free", "nuts"] as const;
@@ -49,6 +50,8 @@ export function MenuManager() {
           {t("addItem")}
         </Button>
       </div>
+
+      <MenuImportLink />
 
       {has3d ? <ScanGuide /> : null}
 
@@ -262,7 +265,8 @@ function ItemDialog({ item, categoryId, onClose }: { item?: MenuItem; categoryId
     photo: draft.photo ?? null,
     cutout: draft.cutout ?? null,
     photoB: draft.photoB ?? null,
-    allergens: draft.allergens,
+    // Untouched and never set: left as "not filled in", which guests see differently from "none".
+    allergens: draft.allergens.length || item?.allergens ? draft.allergens : undefined,
     story: draft.story,
     videoUrl: draft.videoUrl.trim() || null,
     prepMinutes: draft.prepMinutes || null,

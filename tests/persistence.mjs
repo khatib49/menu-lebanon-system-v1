@@ -214,6 +214,26 @@ describe("data saved in Postgres", () => {
     assert.equal(rows[0].name, "Changed by another server");
   });
 
+  test("a menu import waiting for review survives a crash; one still being read is marked as interrupted", async () => {
+    await crashServer();
+    const item = { id: "imp_1", include: true, name: { ar: "عدس", en: "Lentil soup" }, description: { ar: "", en: "" }, descriptionWritten: false, emoji: "🍲", price: 4, printedPrice: "$4" };
+    const current = { id: "import_1", status: "review", startedAt: new Date().toISOString(), categories: [{ id: "impcat_1", name: { ar: "شوربة", en: "Soup" }, items: [item] }] };
+    const put = (slug, value) =>
+      db.query("update tawla_venues set data = jsonb_set(data, '{menuImport}', $2::jsonb), version = version + 1 where slug = $1", [
+        slug,
+        JSON.stringify({ current: value, startedAt: [value.startedAt] }),
+      ]);
+    await put("beit-beirut", current);
+    await put(saved.newSlug, { ...current, status: "reading", categories: [] });
+    await startServer();
+
+    const waiting = await call(`${api}/menu/import`, { cookie: await owner() });
+    assert.deepEqual(waiting.data.import, current);
+    const newOwner = await signIn("/api/auth/login", { email: saved.email, password: "long enough" });
+    const stopped = await call(`${base}/api/restaurants/${saved.newSlug}/menu/import`, { cookie: newOwner });
+    assert.deepEqual([stopped.data.import.status, stopped.data.import.error], ["failed", "interrupted"]);
+  });
+
   test("the super admin can reset the demo businesses, and real sign-ups stay", async () => {
     const admin = await signIn("/api/auth/admin-login", { password: superPassword });
     const { data } = await call(`${base}/api/admin/reset-demo`, { method: "POST", cookie: admin });

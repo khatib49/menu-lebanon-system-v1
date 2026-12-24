@@ -45,7 +45,7 @@ npm run dev                              # http://localhost:3000
 | `SESSION_SECRET` | Signs the sign-in cookies. Set it so sessions survive restarts. |
 | `DEMO_OWNER_PASSWORD` | Password of the sample owners (default `demo1234`). |
 | `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` | Hides the demo accounts on the sign-in page. |
-| `ANTHROPIC_API_KEY` | Turns on the AI assistants and the AI design helper. |
+| `ANTHROPIC_API_KEY` | Turns on the AI assistants, the AI design helper and the menu import. |
 | `NEXT_PUBLIC_SITE_URL` | Public address (e.g. `https://tawla.app`), used for menu link previews. |
 
 ## Platform: businesses, trials, subscriptions and plans
@@ -69,6 +69,9 @@ npm run dev                              # http://localhost:3000
 
 - **Menu & offers**: categories with a banner photo and a short line, reordered with arrows; items with names and
   descriptions in Arabic and English, photo, price, **hot offer price**, availability, "most loved" and tags.
+- **Import from a photo or PDF** (`/dashboard/<slug>/menu/import`): the owner uploads up to 10 photos or PDFs of a printed
+  menu and Claude copies the categories, dishes and prices in Arabic and English. The owner checks every dish, then adds
+  the ticked ones to the menu. See "Menu import" below.
 - **Brand & design**: logo, cover photo, main / offer / background colours and a font style (modern, rounded, elegant),
   with a live phone preview. The **AI design helper** looks at the logo (Claude, with vision) and suggests a palette,
   a font, feedback on the logo and tips; without an API key it still suggests a palette from the logo's colours
@@ -189,6 +192,12 @@ npm run build && SUPER_ADMIN_PASSWORD=test npm start   # terminal 1
 SUPER_ADMIN_PASSWORD=test npm test                     # terminal 2 (BASE_URL=http://localhost:3000 by default)
 ```
 
+The menu import has its own test, with a stand-in for the Claude API, so it needs no key (it starts its own server):
+
+```bash
+npm run build && npm run test:import
+```
+
 The same tests pass against a server that saves to Postgres (start it with `DATABASE_URL` set to an empty database).
 `tests/persistence.mjs` checks the saving itself: it starts its own servers, crashes one, and checks that orders, menu
 edits, uploads (through a stand-in for Supabase Storage) and sign-ups are still there. It **empties** the database it is
@@ -230,6 +239,23 @@ export ANTHROPIC_API_KEY=sk-ant-...
 Without it the assistants answer "not configured" and the rest of the app works normally.
 The owner assistant gets a sales snapshot built in `lib/analytics.ts`; the guest assistant gets the menu, the
 ingredients, the cart and the table's orders (`lib/assistant.ts`).
+
+## Menu import
+
+`lib/menu-import.ts` (server), `lib/menu-import-rules.ts` (shared price and name rules), `features/dashboard/menu-import.tsx`.
+
+- Reading runs after the upload has answered, because a long menu takes minutes; the screen asks for the result every few
+  seconds, and the owner can leave and come back. The files go to Claude and are not saved.
+- The import waits apart from the menu (`Store.menuImport`): guests see nothing until the owner publishes. Edits are saved
+  as they are made. A restart while reading marks it as interrupted.
+- Publishing only adds dishes, all or none. A category with the same name is reused, and a dish whose name is already on the
+  menu starts unticked.
+- A price is filled in only when the AI read it clearly and it matches the digits printed. Otherwise it is empty, the owner
+  sees what is printed, and publishing waits for it. Pounds are converted with the business's rate; if the menu shows no
+  currency, the owner is asked once.
+- Allergens and diet tags are never filled in by the AI. When a guest uses the allergy filter, the menu says how many of the
+  dishes shown have no allergy information and to ask the staff.
+- It is on every plan while the trial or subscription runs, with at most 10 imports a day per business.
 
 ## Dish photos, 3D and AR
 
