@@ -172,6 +172,19 @@ Until it is confirmed, a table payment holds its share of the bill so nobody pay
 counter or table. Everything goes through `lib/whish.ts` (`whishProvider`), so a real Whish integration can
 replace the manual step later. A business without a Whish number keeps the simulated payment.
 
+**Table orders on WhatsApp.** For small places that answer their phone rather than watch a dashboard. Off by default; the
+owner switches it on in **Growth → Services**, under the WhatsApp number it needs. Then:
+1. The cart's button becomes **Send order on WhatsApp**. It opens WhatsApp to the business with the table, dishes, choices,
+   notes, total and a short order code written out, in the guest's language. The guest presses send there.
+2. Tawla can't see whether they did, so the order waits on the orders board with the same code. It is not on the bill, the
+   guest's order tracker, the kitchen's wait time or the sales figures yet.
+3. The staff tap **It arrived, start preparing** and it becomes an ordinary order on the table's bill, or **It never
+   arrived, remove**. One left alone leaves the board after 6 hours and never counts.
+
+The shared table order goes the same way. The message uses current prices, and a dish that just sold out has to be removed
+first. With no connection to Tawla, WhatsApp still opens and the order reaches the board later. Takeaway orders still come to
+the board only. The rules are in `lib/whatsapp-order.ts`.
+
 **Mini games.** Four original games to play while waiting, at `/r/<business>/play`:
 - **Falafel Hop**: tap to hop between cedars and vines.
 - **Olive Trail**: a snake-style olive line.
@@ -184,7 +197,7 @@ it can claim one loyalty stamp per order.
 
 ## Tests
 
-The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules) drive a running server through ordering, the kitchen, every way to pay,
+The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules, `tests/whatsapp.test.mjs` for WhatsApp ordering) drive a running server through ordering, the kitchen, every way to pay,
 reward codes, table service, uploads, the AI endpoints and every page. Without `DATABASE_URL` data is kept in memory, so test a fresh server:
 
 ```bash

@@ -375,6 +375,7 @@ function VenueServices() {
             // Saved by its own card (and the pause switch on the orders board), so this form never overwrites it.
             takeaway: undefined,
             whatsapp: options.whatsapp ?? "",
+            whatsappOrders: options.whatsappOrders ?? false,
             googleReviewUrl: options.googleReviewUrl ?? "",
             whish: options.whish?.number.trim() ? options.whish : "",
             games: { enabled: options.games?.enabled ?? false, stampScore: options.games?.stampScore ?? null },
@@ -402,11 +403,20 @@ function VenueServices() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t("whatsappNumber")} hint={t("whatsappNumberHint")}>
-            <input value={options.whatsapp ?? ""} onChange={(event) => set({ whatsapp: event.target.value })} placeholder="+961 70 000 000" dir="ltr" className={inputClass} />
+            <input value={options.whatsapp ?? ""} onChange={(event) => set({ whatsapp: event.target.value, whatsappOrders: event.target.value.trim() ? options.whatsappOrders : false })} placeholder="+961 70 000 000" dir="ltr" className={inputClass} />
           </Field>
           <Field label={t("googleReviewLink")} hint={t("googleReviewLinkHint")}>
             <input value={options.googleReviewUrl ?? ""} onChange={(event) => set({ googleReviewUrl: event.target.value })} placeholder="https://g.page/r/…/review" dir="ltr" className={inputClass} />
           </Field>
+        </div>
+        <div className="space-y-2 rounded-2xl bg-cream p-4">
+          <Switch
+            checked={Boolean(options.whatsappOrders)}
+            disabled={!has("ordering") || !options.whatsapp?.trim()}
+            label={t("optionWhatsappOrders")}
+            onChange={(whatsappOrders) => set({ whatsappOrders })}
+          />
+          <p className="text-xs text-muted">{options.whatsapp?.trim() ? t("optionWhatsappOrdersHint") : t("optionWhatsappOrdersNeedsNumber")}</p>
         </div>
         <div className="space-y-3 rounded-2xl bg-cream p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

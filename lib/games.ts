@@ -2,6 +2,7 @@ import { addStamp } from "./growth";
 import { normalizePhone } from "./rewards";
 import { getStore, requireFeature, StoreError } from "./store";
 import { games } from "./games-catalog";
+import { isUnconfirmed } from "./whatsapp-order";
 import type { GameId, StampStatus } from "./types";
 
 /*
@@ -37,7 +38,7 @@ export function claimGameStamp(
     throw new StoreError("Reach the winning score first");
   }
   const order = store.orders.find((candidate) => candidate.id === body.orderId);
-  if (!order || order.status === "cancelled" || now.getTime() - new Date(order.createdAt).getTime() > 3 * 60 * 60 * 1000) {
+  if (!order || order.status === "cancelled" || isUnconfirmed(order) || now.getTime() - new Date(order.createdAt).getTime() > 3 * 60 * 60 * 1000) {
     throw new StoreError("Play while you wait for an order to win a stamp");
   }
   const key = `game:${order.id}`;

@@ -11,6 +11,8 @@ import { unitPriceFor } from "@/lib/menu";
 import type { Allergen, BillView, MenuItem, Order } from "@/lib/types";
 import { useGuest } from "./guest-context";
 import { avoidList, deviceId, guestName, tasteHistory } from "./device";
+import { useOrderVenue, useWhatsappHandover, WhatsappSendButton, WhatsappSentPanel } from "./whatsapp-order";
+import { whatsappOrdering } from "@/lib/whatsapp-order";
 
 /*
  * Extras of the guest menu: the allergy filter, "Surprise me", picks from the guest's taste,
@@ -365,7 +367,7 @@ export function StockAlertForm({ item }: { item: MenuItem }) {
 
 // ---------- Ordering with the table ----------
 
-type TableCart = { lines: Array<{ id: string; guestId: string; guestName: string; itemId: string; quantity: number; unitPrice: number; note?: string }>; total: number };
+type TableCart = { lines: Array<{ id: string; guestId: string; guestName: string; itemId: string; quantity: number; optionIds: string[]; unitPrice: number; note?: string }>; total: number };
 
 /** The table's shared cart, refreshed every few seconds while the menu is open. */
 export function useTableCart(): { cart: TableCart; refresh: () => Promise<void> } {
@@ -442,6 +444,8 @@ export function TableCartSheet({
 }) {
   const { t, pick } = useLocale();
   const { slug, table, restaurant } = useGuest();
+  const venue = useOrderVenue();
+  const whatsapp = useWhatsappHandover();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const me = deviceId();
@@ -461,6 +465,17 @@ export function TableCartSheet({
       setBusy(false);
     }
   };
+
+  const url = `/api/restaurants/${slug}/tables/${table}/cart/send`;
+  const rememberMine = () => tasteHistory.add(slug, cart.lines.filter((line) => line.guestId === me).map((line) => line.itemId));
+
+  if (whatsapp.handover) {
+    return (
+      <Sheet onClose={onClose} label={t("tableOrder")}>
+        <WhatsappSentPanel handover={whatsapp.handover} onClose={onClose} />
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet onClose={onClose} label={t("tableOrder")}>
@@ -510,20 +525,29 @@ export function TableCartSheet({
             <Money value={cart.total} rate={restaurant.lbpRate} className="items-end" />
           </div>
           {error ? <p className="mt-3 rounded-xl bg-terracotta-soft p-3 text-sm text-terracotta">{error}</p> : null}
-          <Button
-            className="mt-4 w-full"
-            loading={busy}
-            onClick={() =>
-              run(async () => {
-                const result = await api<{ bill: BillView; order: Order }>(`/api/restaurants/${slug}/tables/${table}/cart/send`, { method: "POST" });
-                tasteHistory.add(slug, cart.lines.filter((line) => line.guestId === me).map((line) => line.itemId));
-                await refresh();
-                onSent(result);
-              })
-            }
-          >
-            {t("sendAllToKitchen")}
-          </Button>
+          {whatsappOrdering(venue.options) ? (
+            <WhatsappSendButton
+              venue={venue}
+              dishes={cart.lines}
+              clientId={whatsapp.clientId}
+              onOpen={(link) => whatsapp.start(link, url, { lineIds: cart.lines.map((line) => line.id) }, rememberMine, () => void refresh())}
+            />
+          ) : (
+            <Button
+              className="mt-4 w-full"
+              loading={busy}
+              onClick={() =>
+                run(async () => {
+                  const result = await api<{ bill: BillView; order: Order }>(url, { method: "POST" });
+                  rememberMine();
+                  await refresh();
+                  onSent(result);
+                })
+              }
+            >
+              {t("sendAllToKitchen")}
+            </Button>
+          )}
         </>
       ) : null}
     </Sheet>
