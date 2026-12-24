@@ -121,6 +121,8 @@ page, with its items and the other categories one tap away (`/r/<slug>/t/<table>
   business that referred it a free month when the new business first pays.
 
 **Owner dashboard**
+- **Insights**: best and slowest sellers, dishes guests open but rarely order, peak hours, orders per day and average
+  order, over 7 days, 30 days or 3 months. See "Insights" below.
 - **Inbox**: pick-up orders, prescriptions and back-in-stock requests.
 - **Bookings**: confirm, decline or seat bookings (with a WhatsApp link), and manage events.
 - **Growth**:
@@ -196,6 +198,18 @@ orders it again. It shows at the table, on the menu link and on the pick-up page
 The order is kept on the guest's phone, not on the server: in the browser's storage, with a copy in a cookie because iPhones
 clear that storage after 7 days without a visit. The rules are in `lib/usual.ts`.
 
+**Insights** (`/dashboard/<slug>/insights`, every plan with ordering). The figures are in `lib/insights.ts`:
+- Orders count when they are placed, at their menu value. Cancelled orders and WhatsApp orders nobody confirmed don't count.
+- Days and hours are Beirut's, whatever the server's clock says (`lib/beirut.ts`). Averages per day leave out today.
+- Arrows compare with the same length of time just before, up to the same time of day.
+- *Slowest sellers* waits for 7 days and 20 orders, and leaves out dishes added during the period and those sold out now.
+- *Opened but rarely ordered* lists dishes opened 5 times or more with at most 1 order in 5 opens. Opens are counted from
+  the first guest after this feature went live: there is no earlier history.
+
+Opened dishes (`lib/dish-views.ts`) are a number per dish and day, kept for 13 weeks. Each phone counts a dish once per
+visit and sends only the dish; the list of what it opened stays on the phone. People signed in to a dashboard don't count.
+Views wait in memory and are saved together at most every 5 minutes, so a restart or deploy can lose the last few minutes.
+
 **Mini games.** Four original games to play while waiting, at `/r/<business>/play`:
 - **Falafel Hop**: tap to hop between cedars and vines.
 - **Olive Trail**: a snake-style olive line.
@@ -208,7 +222,7 @@ it can claim one loyalty stamp per order.
 
 ## Tests
 
-The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules, `tests/whatsapp.test.mjs` for WhatsApp ordering, `tests/usual.test.mjs` for "Your usual") drive a running server through ordering, the kitchen, every way to pay,
+The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules, `tests/whatsapp.test.mjs` for WhatsApp ordering, `tests/usual.test.mjs` for "Your usual", `tests/insights.test.mjs` for the insights page) drive a running server through ordering, the kitchen, every way to pay,
 reward codes, table service, uploads, the AI endpoints and every page. Without `DATABASE_URL` data is kept in memory, so test a fresh server:
 
 ```bash

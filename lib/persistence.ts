@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { databaseUrl, migrate, withClient } from "./db";
+import { saveDueViews } from "./dish-views";
 import { decode, encode } from "./json-codec";
 import { createDefaultPlans } from "./platform";
 import { createDemoVenues, createSeedPlatform, getPlatform, setPlatform, VenueMap, type Platform, type Store } from "./store";
@@ -88,7 +89,10 @@ export async function startPersistence(): Promise<void> {
   // Some reads change data too (sample customers made on first view, photo A/B counts…). Requests save what they
   // touched; this also catches changes made outside API requests, such as server-rendered pages.
   // API requests save before they answer, so a stop or crash loses at most these few seconds of such changes.
-  setInterval(() => void flushChanges(), SWEEP_MS).unref();
+  setInterval(() => {
+    saveDueViews();
+    void flushChanges();
+  }, SWEEP_MS).unref();
 }
 
 /** Saves every changed business. Never throws: a failed save is logged and tried again on the next flush. */

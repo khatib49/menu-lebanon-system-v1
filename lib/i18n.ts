@@ -1,5 +1,6 @@
 import { ideasDictionary } from "./i18n-ideas";
 import { importDictionary } from "./i18n-import";
+import { insightsDictionary } from "./i18n-insights";
 import { linkDictionary } from "./i18n-link";
 import { openingDictionary } from "./i18n-opening";
 import { uxDictionary } from "./i18n-ux";
@@ -10,6 +11,7 @@ const dictionary = {
   ...platformDictionary,
   ...ideasDictionary,
   ...importDictionary,
+  ...insightsDictionary,
   ...linkDictionary,
   ...uxDictionary,
   ...openingDictionary,

@@ -93,7 +93,7 @@ function PickupOrder({ entity, onPlaced }: { entity: PublicEntity; onPlaced: (or
         </div>
       ) : null}
 
-      {openItem ? <DishSheet item={openItem} rate={entity.lbpRate} onClose={() => setOpenItem(null)} onAdd={cart.add} /> : null}
+      {openItem ? <DishSheet slug={entity.slug} item={openItem} rate={entity.lbpRate} onClose={() => setOpenItem(null)} onAdd={cart.add} /> : null}
 
       {reviewing && cart.count ? (
         <Sheet onClose={() => setReviewing(false)} label={t("yourOrder")}>

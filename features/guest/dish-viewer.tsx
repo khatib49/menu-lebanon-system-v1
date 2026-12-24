@@ -7,13 +7,15 @@ import { ModelCredit } from "@/components/dish-photo";
 import { useLocale } from "@/components/locale-provider";
 import { Money } from "@/components/ui";
 import type { MenuItem } from "@/lib/types";
+import { useDishView } from "./dish-view";
 import { useGuest } from "./guest-context";
 import { QuickAddButton } from "./quick-add";
 
 /** Full-screen 3D view of one dish, with the AR "see it on your table" button. */
 export function DishViewer({ item, onClose }: { item: MenuItem; onClose: () => void }) {
   const { t, pick } = useLocale();
-  const { restaurant } = useGuest();
+  const { restaurant, slug, has, preview } = useGuest();
+  useDishView(slug, item, has("ordering") && !preview);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-center bg-ink/50" role="dialog" aria-modal="true" aria-label={pick(item.name)}>

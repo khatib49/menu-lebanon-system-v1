@@ -31,6 +31,7 @@ import {
 } from "./menu-extras";
 import { GuestAssistant, SuggestedItems } from "./guest-assistant";
 import { useGuest } from "./guest-context";
+import { useDishView } from "./dish-view";
 import { DishViewer } from "./dish-viewer";
 import { QuickAddButton } from "./quick-add";
 import { ItemChoices, QuantityStepper } from "./item-choices";
@@ -670,6 +671,7 @@ function ItemSheet({ item, onClose, onView3d }: { item: MenuItem; onClose: () =>
       void api(`/api/restaurants/${slug}/ab`, { method: "POST", body: { itemId: item.id, variant: abVariant(item.id), event: "view" } }).catch(() => undefined);
     }
   }, [item.id, item.photoB, preview, slug]);
+  useDishView(slug, item, has("ordering") && !preview);
   return (
     <Sheet onClose={onClose}>
       {item.photo ? (

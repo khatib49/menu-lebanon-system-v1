@@ -7,6 +7,7 @@ import { DishPhoto } from "@/components/dish-photo";
 import { Button, Money, cn } from "@/components/ui";
 import { basePrice } from "@/lib/menu";
 import type { MenuItem } from "@/lib/types";
+import { useDishView } from "./dish-view";
 import { Sheet } from "./menu-extras";
 
 /** A dish as the guest chose it: options, kitchen note and quantity. */
@@ -131,8 +132,9 @@ export function ItemChoices({ item, rate, onAdd }: { item: MenuItem; rate?: numb
 }
 
 /** A dish opened from the menu link or the pick-up page: photo, details and the same choices as at the table. */
-export function DishSheet({ item, rate, onClose, onAdd }: { item: MenuItem; rate: number; onClose: () => void; onAdd: (line: ChosenLine) => void }) {
+export function DishSheet({ slug, item, rate, onClose, onAdd }: { slug: string; item: MenuItem; rate: number; onClose: () => void; onAdd: (line: ChosenLine) => void }) {
   const { t, pick } = useLocale();
+  useDishView(slug, item, true);
   const price = basePrice(item);
   return (
     <Sheet onClose={onClose} label={pick(item.name)}>

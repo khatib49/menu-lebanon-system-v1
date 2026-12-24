@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, use, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarDays, ChefHat, CreditCard, Inbox, LayoutDashboard, Lock, LogOut, Palette, QrCode, Sparkles, TrendingUp, UserRound, Users, UtensilsCrossed } from "lucide-react";
+import { CalendarDays, ChartColumn, ChefHat, CreditCard, Inbox, LayoutDashboard, Lock, LogOut, Palette, QrCode, Sparkles, TrendingUp, UserRound, Users, UtensilsCrossed } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Logo, Spinner, cn } from "@/components/ui";
 import { ApiError, api } from "@/lib/api-client";
@@ -75,6 +75,7 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
     { href: `${base}/inbox`, label: t("inboxTitle"), icon: Inbox, badge: data?.stats.inbox ?? 0 },
     { href: `${base}/bookings`, label: t("bookingsTitle"), icon: CalendarDays, badge: data?.stats.pendingBookings ?? 0, feature: "reservations" },
     { href: `${base}/customers`, label: t("customers"), icon: Users, badge: data?.stats.pendingMessages ?? 0, feature: "rewards" },
+    { href: `${base}/insights`, label: t("insightsTitle"), icon: ChartColumn, badge: 0, feature: "ordering" },
     { href: `${base}/growth`, label: t("growthTitle"), icon: TrendingUp, badge: 0 },
     { href: `${base}/staff`, label: t("staffTitle"), icon: UserRound, badge: 0 },
     { href: `${base}/assistant`, label: t("aiAssistant"), icon: Sparkles, badge: 0, feature: "ai_business_assistant" },

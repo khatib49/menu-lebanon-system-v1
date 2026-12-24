@@ -1,3 +1,4 @@
+import { addDaysTo, beirutDate, startOfBeirutDay, weekdayOf } from "./beirut";
 import { defaultOptionIds, unitPriceFor } from "./menu";
 import { applyPromotions } from "./promotions";
 import { demoOwnerPassword, hashPassword } from "./password";
@@ -22,6 +23,7 @@ import type {
   PaymentMethod,
   PendingPayment,
   CashDetails,
+  DishViews,
   Restaurant,
   AbStats,
   GiftCard,
@@ -86,6 +88,8 @@ export type Store = {
   googleInvites: number;
   /** The menu being imported, and when recent imports started (see lib/menu-import.ts). Missing until the first one. */
   menuImport?: { current?: MenuImport; startedAt: string[] };
+  /** How often guests opened each dish (see lib/dish-views.ts). Missing until the first one is saved. */
+  dishViews?: DishViews;
 };
 
 export class StoreError extends Error {
@@ -179,16 +183,14 @@ function seedHistory(
   const now = new Date();
 
   for (let daysAgo = 30; daysAgo >= 0; daysAgo--) {
-    const day = new Date(now);
-    day.setDate(day.getDate() - daysAgo);
-    const weekend = day.getDay() === 5 || day.getDay() === 6 || day.getDay() === 0;
+    const day = addDaysTo(beirutDate(now), -daysAgo);
+    const weekend = [5, 6, 0].includes(weekdayOf(day));
     const orderCount = Math.round((weekend ? 34 : 22) + random() * 12);
 
     for (let index = 0; index < orderCount; index++) {
-      const createdAt = new Date(day);
-      // Lunch and dinner peaks.
+      // Lunch and dinner peaks, in Beirut.
       const hour = random() < 0.4 ? 12 + Math.floor(random() * 3) : 19 + Math.floor(random() * 4);
-      createdAt.setHours(hour, Math.floor(random() * 60), 0, 0);
+      const createdAt = new Date(startOfBeirutDay(day).getTime() + (hour * 60 + Math.floor(random() * 60)) * 60 * 1000);
       if (createdAt.getTime() > now.getTime() - 60 * 60 * 1000) {
         continue;
       }
@@ -1130,8 +1132,7 @@ export function getDashboard(slug: string): DashboardData {
     bill: getBill(slug, index + 1),
   }));
 
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  const startOfDay = startOfBeirutDay(beirutDate(new Date()));
   const today = store.payments.filter((payment) => new Date(payment.createdAt) >= startOfDay);
   const ratings = store.reviews.map((review) => review.rating);
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
