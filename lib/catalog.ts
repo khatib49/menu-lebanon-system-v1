@@ -461,6 +461,7 @@ export function appendItem(entity: Restaurant, body: Record<string, unknown>): M
     price: 0,
     emoji: "🍽️",
     available: true,
+    addedAt: new Date().toISOString(),
   };
   applyItemFields(entity, item, body);
   entity.items.push(item);

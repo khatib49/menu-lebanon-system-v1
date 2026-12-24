@@ -174,7 +174,7 @@ function LinkMenu({ entity }: { entity: PublicEntity }) {
 
       {openItem ? (
         canOrder ? (
-          <DishSheet item={openItem} rate={entity.lbpRate} onClose={() => setOpenItem(null)} onAdd={cart.add} />
+          <DishSheet slug={entity.slug} item={openItem} rate={entity.lbpRate} onClose={() => setOpenItem(null)} onAdd={cart.add} />
         ) : null
       ) : null}
 

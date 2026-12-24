@@ -1,18 +1,12 @@
+import { addDaysTo, beirutDate, beirutTime, startOfBeirutDay } from "./beirut";
 import { basePrice } from "./menu";
 import { roundMoney, summarizeItemSales } from "./store";
 import type { Order, Payment, Restaurant, Review } from "./types";
 
-const dayKey = (date: Date): string =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function startOfDay(daysAgo: number, now: Date): Date {
-  const date = new Date(now);
-  date.setDate(date.getDate() - daysAgo);
-  date.setHours(0, 0, 0, 0);
-  return date;
-}
+/** Midnight in Beirut, some days ago: the server's own clock is not the owner's. */
+const startOfDay = (daysAgo: number, now: Date): Date => startOfBeirutDay(addDaysTo(beirutDate(now), -daysAgo));
 
 type PeriodTotals = {
   sales: number;
@@ -69,7 +63,8 @@ export function buildBusinessSnapshot(
     const from = startOfDay(29 - index, now);
     const to = startOfDay(28 - index, now);
     const totals = periodTotals(orders, payments, from, to);
-    return { date: dayKey(from), weekday: weekdays[from.getDay()], sales: totals.sales, orders: totals.orders, tips: totals.tips };
+    const { date, day } = beirutTime(from);
+    return { date, weekday: weekdays[day], sales: totals.sales, orders: totals.orders, tips: totals.tips };
   });
 
   const itemSales = (since: Date) =>
@@ -92,8 +87,8 @@ export function buildBusinessSnapshot(
     };
   });
 
-  const ordersByHour = countBy(recentOrders, (order) => `${String(new Date(order.createdAt).getHours()).padStart(2, "0")}:00`);
-  const ordersByWeekday = countBy(recentOrders, (order) => weekdays[new Date(order.createdAt).getDay()]);
+  const ordersByHour = countBy(recentOrders, (order) => `${String(beirutTime(new Date(order.createdAt)).hour).padStart(2, "0")}:00`);
+  const ordersByWeekday = countBy(recentOrders, (order) => weekdays[beirutTime(new Date(order.createdAt)).day]);
   const recentPayments = payments.filter((payment) => new Date(payment.createdAt) >= last30Start);
   const recentReviews = reviews.filter((review) => new Date(review.createdAt) >= last30Start);
   const averageRating = recentReviews.length
@@ -104,8 +99,8 @@ export function buildBusinessSnapshot(
     restaurant: restaurant.name.en,
     currency: "USD",
     lbpPerUsd: restaurant.lbpRate,
-    generatedAt: now.toString(),
-    note: "Sales are counted when an order is placed (cancelled orders excluded). Tips come from payments.",
+    generatedAt: `${now.toLocaleString("en-GB", { timeZone: "Asia/Beirut", dateStyle: "full", timeStyle: "short" })} (Beirut)`,
+    note: "Sales are counted when an order is placed (cancelled orders excluded). Tips come from payments. Days and hours are Beirut time.",
     totals: {
       today: periodTotals(orders, payments, today, tomorrow),
       yesterday: periodTotals(orders, payments, startOfDay(1, now), today),

@@ -64,6 +64,8 @@ export type MenuItem = {
   photoB?: DishPhoto;
   /** Set by a running promotion (happy hour, end-of-day sale): its name, shown on the price. */
   promoLabel?: LocalizedText;
+  /** When the dish joined the menu; missing on dishes from before this was kept. */
+  addedAt?: string;
 };
 
 export type Allergen = "nuts" | "gluten" | "dairy" | "egg" | "sesame" | "fish";
@@ -836,4 +838,62 @@ export type GrowthData = {
   referral: { code: string; referred: Array<{ name: LocalizedText; status: string; rewarded: boolean }> };
   /** 4-5 stars are invited to Google when a review link is set; 1-3 stars stay private. */
   reviews: { total: number; happy: number; unhappy: number; googleInvites: number };
+};
+
+/** How many times guests opened each dish, by Beirut day ("YYYY-MM-DD") and dish id. Counts only: nothing says who. */
+export type DishViews = {
+  /** When counting started for this business: its first opened dish. */
+  since: string;
+  days: Record<string, Record<string, number>>;
+};
+
+/** How far back the insights page looks: a week, 30 days or 13 weeks. Today is included. */
+export type InsightsPeriod = 7 | 30 | 91;
+
+export type InsightsDish = ItemSales & {
+  /** Orders with this dish, however many portions. */
+  orders: number;
+  /** Still on the menu. */
+  onMenu: boolean;
+};
+
+/** The owner's insights page (see lib/insights.ts). Days are Beirut days, "YYYY-MM-DD". */
+export type InsightsData = {
+  period: InsightsPeriod;
+  updatedAt: string;
+  today: string;
+  /** The first day counted: the start of the period, or the first order ever when that is later. */
+  from: string;
+  totals: {
+    orders: number;
+    sales: number;
+    averageOrder: number;
+    /** Over full days only (today isn't over); null on the first day. */
+    ordersPerDay: number | null;
+  };
+  /** The same length of time just before; null when the business has no orders that old. */
+  previous: { orders: number; sales: number; averageOrder: number } | null;
+  /** Orders per day, or per week for the longest period. */
+  chart: Array<{ from: string; to: string; orders: number; sales: number }>;
+  /** Orders in each hour of the day, 0 to 23. */
+  hours: number[];
+  /** Average orders on each weekday (0 = Sunday), over full days; null until there are two weeks of them. */
+  weekdays: number[] | null;
+  /** Null until there are enough orders to say. */
+  busiestHour: number | null;
+  best: InsightsDish[];
+  /** Null until there are enough days and orders to call a dish slow. */
+  slow: { dishes: InsightsDish[]; newDishes: number; soldOut: number } | null;
+  /** Orders and days needed before `slow` and `busiestHour` say anything. */
+  needed: { orders: number; days: number };
+  opened: {
+    /** Null until a guest opens a dish. */
+    since: string | null;
+    /** Dishes opened in the period, all together. */
+    total: number;
+    /** Opened often and rarely ordered, most opened first. */
+    dishes: Array<{ itemId: string; name: LocalizedText; emoji: string; opened: number; orders: number }>;
+  };
+  /** Orders sent on WhatsApp that the staff didn't confirm: not in any figure here. */
+  unconfirmed: number;
 };

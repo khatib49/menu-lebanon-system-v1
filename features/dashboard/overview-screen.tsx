@@ -21,7 +21,7 @@ const splitLabels: Record<string, TranslationKey> = {
 
 export function OverviewScreen() {
   const { t, pick } = useLocale();
-  const { data } = useDashboard();
+  const { slug, data } = useDashboard();
   const { stats, restaurant } = data;
 
   const tiles: Array<{ label: TranslationKey; value: string; icon: typeof Banknote; tone: string }> = [
@@ -111,7 +111,12 @@ export function OverviewScreen() {
 
         <section className="min-w-0 space-y-6">
           <div>
-            <h2 className="mb-3 text-lg font-bold">{t("topSellersToday")}</h2>
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <h2 className="text-lg font-bold">{t("topSellersToday")}</h2>
+              <Link href={`/dashboard/${slug}/insights`} className="-my-3 py-3 text-sm font-semibold text-cedar">
+                {t("seeAllInsights")}
+              </Link>
+            </div>
             <Card className="space-y-3 p-4">
               {data.topItemsToday.length === 0 ? <p className="text-center text-sm text-muted">—</p> : null}
               {data.topItemsToday.map((entry) => (
