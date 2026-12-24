@@ -65,7 +65,7 @@ function SheetTitle({ icon, title, onClose }: { icon: ReactNode; title: string; 
 // ---------- Allergies ----------
 
 /** The allergies this phone avoids, remembered for next time. */
-export function useAvoid(): { avoid: Allergen[]; toggle: (allergen: Allergen) => void; safe: (item: MenuItem) => boolean } {
+export function useAvoid(): { avoid: Allergen[]; toggle: (allergen: Allergen) => void; safe: (item: MenuItem) => boolean; unlisted: (items: MenuItem[]) => number } {
   const [avoid, setAvoid] = useState<Allergen[]>(() => avoidList.get());
   return {
     avoid,
@@ -75,10 +75,12 @@ export function useAvoid(): { avoid: Allergen[]; toggle: (allergen: Allergen) =>
       setAvoid(next);
     },
     safe: (item) => !(item.allergens ?? []).some((allergen) => avoid.includes(allergen)),
+    // The filter can't judge a dish whose allergens nobody filled in, so the guest is told to ask.
+    unlisted: (items) => (avoid.length ? items.filter((item) => !item.allergens).length : 0),
   };
 }
 
-export function AllergenChips({ avoid, toggle, hidden }: { avoid: Allergen[]; toggle: (allergen: Allergen) => void; hidden: number }) {
+export function AllergenChips({ avoid, toggle, hidden, unlisted }: { avoid: Allergen[]; toggle: (allergen: Allergen) => void; hidden: number; unlisted: number }) {
   const { t } = useLocale();
   return (
     <div className="px-4 pt-3">
@@ -100,6 +102,7 @@ export function AllergenChips({ avoid, toggle, hidden }: { avoid: Allergen[]; to
         ))}
       </div>
       {hidden > 0 ? <p className="mt-1 text-xs text-muted">{fill(t("hiddenForAllergies"), { count: hidden })}</p> : null}
+      {unlisted > 0 ? <p className="mt-1 text-xs font-medium text-terracotta">{fill(t("allergensNotListed"), { count: unlisted })}</p> : null}
     </div>
   );
 }

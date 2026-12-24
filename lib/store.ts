@@ -13,6 +13,7 @@ import type {
   BillView,
   DashboardData,
   ItemSales,
+  MenuImport,
   MenuItem,
   Order,
   OrderLine,
@@ -83,6 +84,8 @@ export type Store = {
   stampedPayments: Set<string>;
   /** Times a happy guest was invited to post a Google review. */
   googleInvites: number;
+  /** The menu being imported, and when recent imports started (see lib/menu-import.ts). Missing until the first one. */
+  menuImport?: { current?: MenuImport; startedAt: string[] };
 };
 
 export class StoreError extends Error {

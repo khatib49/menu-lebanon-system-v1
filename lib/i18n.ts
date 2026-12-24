@@ -1,4 +1,5 @@
 import { ideasDictionary } from "./i18n-ideas";
+import { importDictionary } from "./i18n-import";
 import { linkDictionary } from "./i18n-link";
 import { openingDictionary } from "./i18n-opening";
 import { uxDictionary } from "./i18n-ux";
@@ -8,6 +9,7 @@ import type { Locale } from "./types";
 const dictionary = {
   ...platformDictionary,
   ...ideasDictionary,
+  ...importDictionary,
   ...linkDictionary,
   ...uxDictionary,
   ...openingDictionary,
