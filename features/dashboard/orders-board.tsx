@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Banknote, Car, ChefHat, Clock, Link2, Smartphone, Store, Utensils } from "lucide-react";
+import { Banknote, Car, ChefHat, Clock, Link2, MessageCircle, Smartphone, Store, Utensils } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
 import { Button, Card, Money, cn } from "@/components/ui";
 import { api } from "@/lib/api-client";
-import type { TranslationKey } from "@/lib/i18n";
+import { fill, type TranslationKey } from "@/lib/i18n";
+import { isUnconfirmed } from "@/lib/whatsapp-order";
 import type { Order, OrderStatus } from "@/lib/types";
 import { useDashboard } from "./dashboard-shell";
 import { TakeawayPauseSwitch } from "./takeaway-settings";
@@ -130,6 +131,8 @@ function OrderCard({ order }: { order: Order }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const action = nextAction[order.status];
   const waiting = minutesSince(order.createdAt);
+  // The guest was sent to WhatsApp with it: only the staff can tell whether the message arrived.
+  const unconfirmed = order.status === "new" && isUnconfirmed(order);
 
   const move = async (status: OrderStatus) => {
     setBusy(status);
@@ -159,6 +162,12 @@ function OrderCard({ order }: { order: Order }) {
           <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2 py-0.5 text-muted">
             <Link2 className="size-3" />
             {t("viaLink")}
+          </span>
+        ) : null}
+        {order.whatsapp ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2 py-0.5 text-muted">
+            <MessageCircle className="size-3" />
+            WhatsApp · <span className="font-mono" dir="ltr">{order.whatsapp.code}</span>
           </span>
         ) : null}
         <span className="ms-auto text-muted" dir="ltr">
@@ -211,11 +220,12 @@ function OrderCard({ order }: { order: Order }) {
         </span>
         {order.status === "cancelled" ? <span className="text-terracotta">{t("statusCancelled")}</span> : null}
       </div>
+      {unconfirmed ? <p className="rounded-xl bg-gold/20 px-3 py-2 text-xs font-semibold">{fill(t("whatsappCheck"), { code: order.whatsapp!.code })}</p> : null}
       {error ? <p className="text-xs text-terracotta">{error}</p> : null}
       {action ? (
         <div className="space-y-2">
           <Button className="w-full py-2.5 text-sm" loading={busy === action.status} onClick={() => move(action.status)}>
-            {t(action.label)}
+            {t(unconfirmed ? "whatsappArrived" : action.label)}
           </Button>
           {order.status === "new" ? (
             <Button
@@ -224,7 +234,7 @@ function OrderCard({ order }: { order: Order }) {
               loading={busy === "cancelled"}
               onClick={() => (confirmCancel ? move("cancelled") : setConfirmCancel(true))}
             >
-              {confirmCancel ? t("tapAgainToCancel") : t("cancelOrder")}
+              {confirmCancel ? t("tapAgainToCancel") : t(unconfirmed ? "whatsappNeverArrived" : "cancelOrder")}
             </Button>
           ) : null}
         </div>

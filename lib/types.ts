@@ -206,6 +206,8 @@ export type VenueOptions = {
   prescriptions: boolean;
   /** WhatsApp number guests can reach (international format). */
   whatsapp?: string;
+  /** Table orders are sent to `whatsapp` by the guest, instead of straight to the orders board (see lib/whatsapp-order.ts). */
+  whatsappOrders?: boolean;
   /** Google review page: happy guests are invited to post there. */
   googleReviewUrl?: string;
   stampCard: StampCardSettings;
@@ -352,6 +354,17 @@ export type Order = {
   clientId?: string;
   /** Placed from the business's public menu link (Instagram, WhatsApp) rather than a table QR code. */
   fromLink?: boolean;
+  /** Sent by the guest on WhatsApp: not on the bill until the staff accept it. */
+  whatsapp?: WhatsappOrderInfo;
+};
+
+export type WhatsappOrderInfo = {
+  /** Also written in the WhatsApp message, to match the two. */
+  code: string;
+  /** Who ordered each line, in the order of `lines`, for the bill. */
+  guests: Array<{ guestId?: string; guestName?: string }>;
+  /** When the staff accepted it. */
+  confirmedAt?: string;
 };
 
 export type SplitMode = "full" | "equal" | "items" | "custom";

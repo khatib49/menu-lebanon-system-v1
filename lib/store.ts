@@ -4,6 +4,7 @@ import { demoOwnerPassword, hashPassword } from "./password";
 import { accessFor, addDaysIso, addPeriod, createDefaultPlans } from "./platform";
 import { createDemoRestaurant, createSampleEntities } from "./seed";
 import { touch } from "./touch";
+import { isUnconfirmed, UNCONFIRMED_HOURS, whatsappCode, whatsappOrdering } from "./whatsapp-order";
 import { createSoubrasRestaurant, soubrasReviewComments, soubrasSalesWeights } from "./seed-soubras";
 import type {
   Bill,
@@ -605,7 +606,7 @@ export function estimateMinutes(store: Store, restaurant: Restaurant, lines: Ord
   const slowest = Math.max(
     ...lines.map((line) => restaurant.items.find((item) => item.id === line.itemId)?.prepMinutes ?? DEFAULT_PREP_MINUTES),
   );
-  const queue = store.orders.filter((order) => order.status === "new" || order.status === "preparing").length;
+  const queue = store.orders.filter((order) => (order.status === "new" || order.status === "preparing") && !isUnconfirmed(order)).length;
   return Math.round(slowest + Math.min(queue, 10) * 2);
 }
 
@@ -647,12 +648,28 @@ export function buildOrderLines(restaurant: Restaurant, lines: OrderLineInput[])
 
 /** Validates the requested lines, records them as a kitchen order and adds them to the bill. */
 function createOrder(store: Store, restaurant: Restaurant, bill: Bill, lines: OrderLineInput[]): Order {
+  const order = recordOrder(store, restaurant, bill.table, lines);
+  addToBill(bill, order, lines.map(readLineGuest));
+  return order;
+}
+
+type LineGuest = { guestId?: string; guestName?: string };
+
+function readLineGuest(line: OrderLineInput): LineGuest {
+  return {
+    guestId: typeof line.guestId === "string" ? line.guestId.slice(0, 40) : undefined,
+    guestName: typeof line.guestName === "string" ? line.guestName.trim().slice(0, 30) || undefined : undefined,
+  };
+}
+
+/** Validates the requested lines and records them as an order, without touching the bill. */
+function recordOrder(store: Store, restaurant: Restaurant, table: number, lines: OrderLineInput[]): Order {
   const now = new Date().toISOString();
   const orderLines = buildOrderLines(restaurant, lines);
   const order: Order = {
     id: newId("ord"),
     number: store.nextOrderNumber++,
-    table: bill.table,
+    table,
     status: "new",
     lines: orderLines,
     total: orderTotal(orderLines),
@@ -661,19 +678,33 @@ function createOrder(store: Store, restaurant: Restaurant, bill: Bill, lines: Or
     etaMinutes: estimateMinutes(store, restaurant, orderLines),
   };
   store.orders.push(order);
+  return order;
+}
 
+/** Adds an order's lines to a bill, each with who ordered it (`guests`, in the order of the lines). */
+function addToBill(bill: Bill, order: Order, guests: LineGuest[]): void {
   bill.lines.push(
-    ...orderLines.map<BillLine>((line, index) => ({
+    ...order.lines.map<BillLine>((line, index) => ({
       ...line,
-      guestId: typeof lines[index].guestId === "string" ? lines[index].guestId!.slice(0, 40) : undefined,
-      guestName: typeof lines[index].guestName === "string" ? lines[index].guestName!.trim().slice(0, 30) || undefined : undefined,
+      ...guests[index],
       id: newId("line"),
       orderId: order.id,
       paidQuantity: 0,
-      orderedAt: now,
+      orderedAt: order.createdAt,
     })),
   );
-  return order;
+}
+
+/** The table's open bill, starting a new one when there is none or the last one is paid. */
+function openBill(store: Store, slug: string, table: number): Bill {
+  const key = billKey(slug, table);
+  const current = store.bills.get(key);
+  if (current && current.status !== "paid") {
+    return current;
+  }
+  const bill = createBill(table);
+  store.bills.set(key, bill);
+  return bill;
 }
 
 /** Sends ordered items to the kitchen and adds them to the table's open bill, opening one when needed. */
@@ -687,22 +718,44 @@ export function addOrder(slug: string, table: number, lines: OrderLineInput[], c
   }
 
   const store = getStore(slug);
-  const key = billKey(slug, table);
-  let bill = store.bills.get(key);
+  const current = store.bills.get(billKey(slug, table));
   const alreadyPlaced = clientId ? store.orders.find((order) => order.clientId === clientId && order.table === table) : undefined;
-  if (alreadyPlaced && bill) {
-    return { bill: summarizeBill(bill), order: alreadyPlaced };
-  }
-  if (!bill || bill.status === "paid") {
-    bill = createBill(table);
-    store.bills.set(key, bill);
+  if (alreadyPlaced && current) {
+    return { bill: summarizeBill(current), order: alreadyPlaced };
   }
 
+  const bill = openBill(store, slug, table);
   const order = createOrder(store, restaurant, bill, lines);
   if (clientId) {
     order.clientId = clientId;
   }
   return { bill: summarizeBill(bill), order };
+}
+
+/**
+ * Records an order the guest is sending on WhatsApp. It waits on the orders board, off the bill, until the staff
+ * accept it (`updateOrderStatus`). Where WhatsApp ordering is off (switched off while the menu was open on a
+ * phone), it is placed like any other order.
+ */
+export function addWhatsappOrder(slug: string, table: number, lines: OrderLineInput[], clientId?: string): { bill: BillView | null; order: Order } {
+  if (!whatsappOrdering(getRestaurant(slug).options)) {
+    return addOrder(slug, table, lines, clientId);
+  }
+  requireFeature(slug, "ordering");
+  const restaurant = pricedEntity(slug);
+  assertTable(restaurant, table);
+  const store = getStore(slug);
+  const id = clientId ?? crypto.randomUUID();
+  let order = store.orders.find((candidate) => candidate.clientId === id && candidate.table === table);
+  if (!order) {
+    if (!Array.isArray(lines) || lines.length === 0) {
+      throw new StoreError("The order is empty");
+    }
+    order = recordOrder(store, restaurant, table, lines);
+    order.clientId = id;
+    order.whatsapp = { code: whatsappCode(id), guests: lines.map(readLineGuest) };
+  }
+  return { bill: getBill(slug, table), order };
 }
 
 /** Orders placed on the table's current bill, newest first. */
@@ -715,7 +768,7 @@ export function getTableOrders(slug: string, table: number): Order[] {
   }
   const orderIds = new Set(bill.lines.map((line) => line.orderId));
   return getStore(slug)
-    .orders.filter((order) => orderIds.has(order.id) || (order.table === table && order.createdAt >= bill.openedAt))
+    .orders.filter((order) => !isUnconfirmed(order) && (orderIds.has(order.id) || (order.table === table && order.createdAt >= bill.openedAt)))
     .sort((first, second) => second.createdAt.localeCompare(first.createdAt));
 }
 
@@ -751,6 +804,11 @@ export function updateOrderStatus(slug: string, orderId: string, status: OrderSt
 
   order.status = status;
   order.updatedAt = new Date().toISOString();
+  // The staff saw it on WhatsApp and took it on: from here it is an order like any other.
+  if (order.whatsapp && isUnconfirmed(order) && status === "preparing") {
+    order.whatsapp.confirmedAt = order.updatedAt;
+    addToBill(openBill(store, slug, order.table), order, order.whatsapp.guests);
+  }
   // A pick-up order is paid when it is collected: in cash at the counter, or by the Whish transfer the owner confirmed.
   if (order.pickup && status === "served") {
     store.payments.unshift({
@@ -1008,18 +1066,18 @@ export function setItemMedia(slug: string, itemId: string, kind: "photo" | "glb"
   return item;
 }
 
-/** Everything the analytics and the owner assistant read: orders, payments and reviews. */
+/** Everything the analytics and the owner assistant read: orders (not unconfirmed WhatsApp ones), payments and reviews. */
 export function getHistory(slug: string): { restaurant: Restaurant; orders: Order[]; payments: Payment[]; reviews: Review[] } {
   const restaurant = getRestaurant(slug);
   const store = getStore(slug);
-  return { restaurant, orders: store.orders, payments: store.payments, reviews: store.reviews };
+  return { restaurant, orders: store.orders.filter((order) => !isUnconfirmed(order)), payments: store.payments, reviews: store.reviews };
 }
 
 /** Units sold and revenue per dish for orders placed since `since`, best sellers first. */
 export function summarizeItemSales(orders: Order[], restaurant: Restaurant, since: Date): ItemSales[] {
   const totals = new Map<string, ItemSales>();
   for (const order of orders) {
-    if (order.status === "cancelled" || new Date(order.createdAt) < since) {
+    if (order.status === "cancelled" || isUnconfirmed(order) || new Date(order.createdAt) < since) {
       continue;
     }
     for (const line of order.lines) {
@@ -1075,6 +1133,7 @@ export function getDashboard(slug: string): DashboardData {
   const ratings = store.reviews.map((review) => review.rating);
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const whish = whishToConfirm(store);
+  const unconfirmedSince = new Date(Date.now() - UNCONFIRMED_HOURS * 60 * 60 * 1000).toISOString();
 
   return {
     restaurant: { ...restaurant, access: getAccess(slug) },
@@ -1082,7 +1141,7 @@ export function getDashboard(slug: string): DashboardData {
     orders: store.orders
       .filter(
         (order) =>
-          order.status === "new" ||
+          (order.status === "new" && (!isUnconfirmed(order) || order.createdAt >= unconfirmedSince)) ||
           order.status === "preparing" ||
           order.status === "ready" ||
           ((order.status === "served" || order.status === "cancelled") && order.updatedAt >= hourAgo),

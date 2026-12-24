@@ -2,6 +2,7 @@ import { askClaude } from "./claude";
 import { beirutClock, isPromotionRunning } from "./promotions";
 import { addDays, endOfDay, normalizeCode, normalizePhone, randomCode, startOfDay } from "./rewards";
 import { issueVoucher, queueMessage } from "./retention";
+import { isUnconfirmed } from "./whatsapp-order";
 import {
   assertTable,
   billKey,
@@ -223,7 +224,7 @@ function orderHeatmap(store: Store, now: Date): number[][] {
   const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
   const since = addDays(now, -30).toISOString();
   for (const order of store.orders) {
-    if (order.createdAt >= since && order.status !== "cancelled") {
+    if (order.createdAt >= since && order.status !== "cancelled" && !isUnconfirmed(order)) {
       const { day, hour } = beirutClock(new Date(order.createdAt));
       grid[day][hour] += 1;
     }

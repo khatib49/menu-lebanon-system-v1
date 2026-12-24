@@ -1,4 +1,4 @@
-import { addOrder, assertTable, billKey, buildOrderLines, getStore, newId, pricedEntity, requireFeature, StoreError } from "./store";
+import { addOrder, addWhatsappOrder, assertTable, billKey, buildOrderLines, getStore, newId, pricedEntity, requireFeature, StoreError } from "./store";
 import type { BillView, Order, TableCartLine } from "./types";
 
 /*
@@ -96,5 +96,18 @@ export function sendTableCart(slug: string, table: number): { bill: BillView; or
   }
   const result = addOrder(slug, table, sendable);
   getStore(slug).tableCarts.set(billKey(slug, table), []);
+  return result;
+}
+
+/**
+ * Hands the table cart to WhatsApp. Only the lines in the message (`lineIds`) leave the cart: a dish someone
+ * added in the meantime stays there for the next order.
+ */
+export function sendTableCartOnWhatsapp(slug: string, table: number, lineIds: unknown[], clientId?: string): { bill: BillView | null; order: Order } {
+  const lines = cartFor(slug, table);
+  const sendable = view(slug, lines).lines.filter((line) => lineIds.includes(line.id));
+  const result = addWhatsappOrder(slug, table, sendable, clientId);
+  const sent = new Set(sendable.map((line) => line.id));
+  getStore(slug).tableCarts.set(billKey(slug, table), lines.filter((line) => !sent.has(line.id)));
   return result;
 }

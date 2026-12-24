@@ -101,6 +101,12 @@ function readOptions(entity: Restaurant, value: unknown): VenueOptions {
       options.whatsapp = phone;
     }
   }
+  if (raw.whatsappOrders !== undefined) {
+    options.whatsappOrders = Boolean(raw.whatsappOrders);
+  }
+  if (options.whatsappOrders && !options.whatsapp) {
+    throw new StoreError("Add your WhatsApp number to get orders on it, or switch WhatsApp orders off");
+  }
   if ("googleReviewUrl" in raw) {
     options.googleReviewUrl = readHttpsUrl(raw.googleReviewUrl, "the Google review page");
   }

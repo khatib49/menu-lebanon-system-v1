@@ -36,6 +36,8 @@ import { QuickAddButton } from "./quick-add";
 import { ItemChoices, QuantityStepper } from "./item-choices";
 import { RewardsOfferPopup } from "./rewards";
 import { CallWaiterButton } from "./service";
+import { checkDishes, useOrderVenue, useWhatsappHandover, WhatsappSendButton, WhatsappSentPanel } from "./whatsapp-order";
+import { whatsappOrdering } from "@/lib/whatsapp-order";
 
 type MenuActions = {
   openItem: (item: MenuItem) => void;
@@ -746,7 +748,13 @@ function CartSheet({ onClose, onShared }: { onClose: () => void; onShared: () =>
   const { t, pick } = useLocale();
   const router = useRouter();
   const { locale } = useLocale();
-  const { restaurant, slug, table, cart, changeQuantity, clearCart, setBill, refreshOrders, basePath } = useGuest();
+  const { restaurant, slug, table, cart: savedCart, changeQuantity, clearCart, setBill, refreshOrders, basePath } = useGuest();
+  const venue = useOrderVenue();
+  const viaWhatsapp = whatsappOrdering(venue.options);
+  const whatsapp = useWhatsappHandover();
+  // The WhatsApp message goes straight to a person, so it is written with the prices and stock of this moment.
+  const checked = viaWhatsapp ? checkDishes(venue, savedCart) : null;
+  const cart = checked?.dishes ?? savedCart;
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -831,6 +839,24 @@ function CartSheet({ onClose, onShared }: { onClose: () => void; onShared: () =>
       setSending(false);
     }
   };
+
+  const sendOnWhatsapp = (link: string) => {
+    if (name.trim()) {
+      guestName.set(name);
+    }
+    whatsapp.start(link, `/api/restaurants/${slug}/tables/${table}/orders`, { lines }, () => {
+      afterOrder();
+      clearCart();
+    });
+  };
+
+  if (whatsapp.handover) {
+    return (
+      <Sheet onClose={onClose} label={t("yourOrder")}>
+        <WhatsappSentPanel handover={whatsapp.handover} onClose={onClose} />
+      </Sheet>
+    );
+  }
 
   if (queued) {
     return (
@@ -936,9 +962,25 @@ function CartSheet({ onClose, onShared }: { onClose: () => void; onShared: () =>
             <NameField value={name} onChange={setName} />
           </div>
           {error ? <p className="mt-3 rounded-xl bg-terracotta-soft p-3 text-sm text-terracotta">{error}</p> : null}
-          <Button className="mt-4 w-full" loading={sending} onClick={sendOrder}>
-            {t("sendOrder")}
-          </Button>
+          {checked ? (
+            <WhatsappSendButton
+              venue={venue}
+              dishes={cart.map((line) => ({ ...line, guestName: name.trim() || undefined }))}
+              clientId={whatsapp.clientId}
+              blocker={
+                checked.soldOut.length
+                  ? fill(t("soldOutRemove"), {
+                      dishes: checked.soldOut.map((line) => pick(restaurant.items.find((item) => item.id === line.itemId)?.name ?? { ar: "", en: "" })).join(locale === "ar" ? "، " : ", "),
+                    })
+                  : null
+              }
+              onOpen={sendOnWhatsapp}
+            />
+          ) : (
+            <Button className="mt-4 w-full" loading={sending} onClick={sendOrder}>
+              {t("sendOrder")}
+            </Button>
+          )}
           <Button variant="secondary" className="mt-2 w-full" disabled={sending} onClick={shareWithTable}>
             <Users className="size-4" />
             {t("addToTableOrder")}

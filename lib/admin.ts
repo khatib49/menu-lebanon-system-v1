@@ -1,6 +1,7 @@
 import { generatePassword, hashPassword } from "./password";
 import { accessFor, addDaysIso, addPeriod, businessTypeKeys, businessTypes, featureKeys, newReferralCode, slugify } from "./platform";
 import { buildEntity } from "./seed";
+import { isUnconfirmed } from "./whatsapp-order";
 import { createVenue, getPlatform, getStore, newId, roundMoney, StoreError, type Store } from "./store";
 import type {
   BillingCycle,
@@ -73,7 +74,7 @@ function summarize(store: Store, plans: Plan[], now: Date): EntitySummary {
     access: accessFor(store.entity, store.account.subscription, plans, now),
     tableCount: store.entity.tableCount,
     itemCount: store.entity.items.length,
-    ordersLast30Days: store.orders.filter((order) => new Date(order.createdAt).getTime() >= since).length,
+    ordersLast30Days: store.orders.filter((order) => new Date(order.createdAt).getTime() >= since && !isUnconfirmed(order)).length,
     salesLast30Days: roundMoney(recentPayments.reduce((sum, payment) => sum + payment.amount, 0)),
     referralCode: store.account.referralCode,
     referredBy: store.account.referredBy ? getPlatform().venues.get(store.account.referredBy)?.entity.name : undefined,
