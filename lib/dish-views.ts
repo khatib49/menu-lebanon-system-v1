@@ -1,4 +1,5 @@
 import { addDaysTo, beirutDate } from "./beirut";
+import { isDemoSlug } from "./demo-slug";
 import { getAccess, getPlatform, getRestaurant, getStore, StoreError } from "./store";
 import type { DishViews } from "./types";
 
@@ -30,6 +31,12 @@ export function recordDishView(slug: string, body: Record<string, unknown>, now 
   }
   const { features } = getAccess(slug, now);
   if (item.available && (features.includes("ordering") || features.includes("pickup"))) {
+    if (isDemoSlug(slug)) {
+      // Never saved, so there is nothing to wait for: the visitor sees it on the insights page at once.
+      const store = getStore(slug);
+      store.dishViews = combine(store.dishViews, { since: now.toISOString(), days: { [beirutDate(now)]: { [item.id]: 1 } } }, now);
+      return { ok: true };
+    }
     const entry = waiting().get(slug) ?? { startedAt: now.getTime(), views: { since: now.toISOString(), days: {} } };
     waiting().set(slug, entry);
     const day = (entry.views.days[beirutDate(now)] ??= {});

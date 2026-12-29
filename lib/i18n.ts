@@ -1,3 +1,4 @@
+import { demoDictionary } from "./i18n-demo";
 import { ideasDictionary } from "./i18n-ideas";
 import { importDictionary } from "./i18n-import";
 import { insightsDictionary } from "./i18n-insights";
@@ -19,6 +20,7 @@ const dictionary = {
   ...uxDictionary,
   ...openingDictionary,
   ...wifiDictionary,
+  ...demoDictionary,
   appName: { ar: "طاولة", en: "Tawla" },
   table: { ar: "طاولة", en: "Table" },
   viewMenu: { ar: "تصفّح المنيو", en: "View the menu" },

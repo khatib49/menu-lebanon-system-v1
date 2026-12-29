@@ -1,6 +1,8 @@
 import { handle, handleRead, readForm, readJson } from "@/lib/api-handler";
 import { requireOwner } from "@/lib/auth";
 import { claudeConfigured } from "@/lib/claude";
+import { refuseInDemo } from "@/lib/demo";
+import { isDemoSlug } from "@/lib/demo-slug";
 import { currentImport, discardImport, saveReview, startImport } from "@/lib/menu-import";
 import { IMPORT_MAX_BYTES } from "@/lib/menu-import-rules";
 import { StoreError } from "@/lib/store";
@@ -12,7 +14,7 @@ export async function GET(request: Request, context: Context) {
   const { slug } = await context.params;
   return handleRead(() => {
     requireOwner(request, slug);
-    return { import: currentImport(slug), available: claudeConfigured() };
+    return { import: currentImport(slug), available: claudeConfigured() && !isDemoSlug(slug) };
   });
 }
 
@@ -21,6 +23,7 @@ export async function POST(request: Request, context: Context) {
   const { slug } = await context.params;
   return handle(async () => {
     requireOwner(request, slug);
+    refuseInDemo(slug, "Menu import");
     // Refuse a huge upload before reading it into memory (1 MB spare for the form itself).
     if (Number(request.headers.get("content-length")) > IMPORT_MAX_BYTES + 1024 * 1024) {
       throw new StoreError(`The files together must be smaller than ${IMPORT_MAX_BYTES / 1024 / 1024} MB`, 413);

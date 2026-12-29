@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { LocaleProvider } from "@/components/locale-provider";
+import { DemoFrame } from "@/features/demo/demo-frame";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,7 +22,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ar" dir="rtl" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full font-sans">
-        <LocaleProvider>{children}</LocaleProvider>
+        <LocaleProvider>
+          <Suspense>
+            <DemoFrame />
+          </Suspense>
+          {children}
+        </LocaleProvider>
       </body>
     </html>
   );

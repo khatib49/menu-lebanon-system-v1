@@ -61,6 +61,7 @@ async function startServer() {
       ...process.env,
       DATABASE_URL: databaseUrl,
       SUPER_ADMIN_PASSWORD: superPassword,
+      SESSION_SECRET: "persistence-test-secret",
       SUPABASE_URL: `http://localhost:${storage.address().port}`,
       SUPABASE_SERVICE_ROLE_KEY: storageKey,
     },
@@ -229,6 +230,23 @@ describe("data saved in Postgres", () => {
     assert.deepEqual(staff.map(({ id, role, login }) => [id, role, Boolean(login)]), [[saved.staffId, "kitchen", true], ["stf_old", "waiter", false]]);
     const waiter = await signInStaff((await call(`${api}/staff/stf_old/login`, { method: "POST", cookie })).data);
     assert.deepEqual((await call(`${api}/shift`, { cookie: waiter })).data.floor.myTables, [2]);
+  });
+
+  test("a visitor's copy of the Soubra's demo is never saved, and its link starts over after a restart", async () => {
+    const before = (await db.query("select slug, version from tawla_venues order by slug")).rows;
+    const { data } = await call(`${base}/api/demo`, { method: "POST" });
+    const copy = `${base}/api/restaurants/${data.slug}`;
+    const sample = (await call(`${copy}/tables/5/orders`)).data.orders.length;
+    await call(`${copy}/tables/5/orders`, { method: "POST", body: { lines: [{ itemId: "fries-box", quantity: 1 }] } });
+    await call(`${copy}/customers`);
+    // Longer than a change waits before it is saved.
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    assert.deepEqual((await db.query("select slug, version from tawla_venues order by slug")).rows, before);
+
+    await crashServer();
+    await startServer();
+    assert.equal((await call(`${copy}/tables/5/orders`)).data.orders.length, sample);
+    assert.equal((await db.query("select count(*)::int as saved from tawla_venues where slug like 'demo-%'")).rows[0].saved, 0);
   });
 
   test("a copy saved by another server is never overwritten: this server takes it", async () => {

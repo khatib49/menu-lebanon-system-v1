@@ -57,7 +57,8 @@ function WhishRow({ entry }: { entry: WhishToConfirm }) {
 
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-2xl bg-white p-3">
-      <div className="min-w-0 flex-1">
+      {/* On a phone the buttons go under the amount instead of squeezing the reference. */}
+      <div className="min-w-40 flex-1">
         <p className="font-semibold">
           {entry.kind === "order" ? `${t("takeaway")} #${entry.orderNumber} · ${entry.name ?? ""}` : `${t("table")} ${entry.table}`}
         </p>

@@ -48,7 +48,7 @@ body {
  * still fit in the first screen. Each dish sits at angle --a and spins back so it stays upright.
  */
 .orbit {
-  --os: clamp(13rem, min(100svh - 21rem, 100vw - 3.5rem), 21rem);
+  --os: clamp(13rem, min(100svh - 21rem - var(--demo-bar, 0rem), 100vw - 3.5rem), 21rem);
   position: relative;
   width: var(--os);
   height: var(--os);

@@ -8,9 +8,11 @@ import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Spinner } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { brandStyle } from "@/lib/brand-style";
+import { isDemoSlug } from "@/lib/demo-slug";
 import type { Brand, LocalizedText, PublicEntity } from "@/lib/types";
 import { GuestProvider } from "./guest-context";
 import { OfflineSupport } from "./offline";
+import { plantSampleUsual } from "./usual-memory";
 import { WifiProvider } from "./wifi";
 
 export function GuestShell({
@@ -33,6 +35,9 @@ export function GuestShell({
         if (!Number.isInteger(tableNumber) || tableNumber < 1 || tableNumber > data.tableCount) {
           setFailed(true);
           return;
+        }
+        if (isDemoSlug(slug)) {
+          plantSampleUsual(data);
         }
         setRestaurant(data);
       })

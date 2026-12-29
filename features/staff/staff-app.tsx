@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { use, useCallback, useEffect, useState } from "react";
 import { LogOut, WifiOff } from "lucide-react";
 import { useLocale } from "@/components/locale-provider";
@@ -8,6 +8,7 @@ import { LanguageToggle, Spinner } from "@/components/ui";
 import { useSignOut } from "@/features/auth/login-screen";
 import { ApiError, api } from "@/lib/api-client";
 import type { Session } from "@/lib/auth";
+import { isDemoSlug } from "@/lib/demo-slug";
 import { formatTime } from "@/lib/format";
 import { fill } from "@/lib/i18n";
 import type { StaffBoard } from "@/lib/types";
@@ -23,12 +24,16 @@ export function StaffApp({ params }: { params: Promise<{ slug: string }> }) {
   const { t, pick, locale } = useLocale();
   const router = useRouter();
   const signOut = useSignOut(`/login/${slug}`);
+  // A visitor's demo opens the waiter's and the kitchen's screens by their role, without signing in.
+  const demo = isDemoSlug(slug);
+  const role = useSearchParams().get("as");
+  const as = demo && role ? `?as=${encodeURIComponent(role)}` : "";
   const [board, setBoard] = useState<{ data: StaffBoard; at: string } | null>(null);
   const [problem, setProblem] = useState<"offline" | "paused" | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const data = await api<StaffBoard>(`/api/restaurants/${slug}/shift`);
+      const data = await api<StaffBoard>(`/api/restaurants/${slug}/shift${as}`);
       setBoard({ data, at: new Date().toISOString() });
       setProblem(null);
     } catch (error) {
@@ -46,7 +51,7 @@ export function StaffApp({ params }: { params: Promise<{ slug: string }> }) {
         setProblem("offline");
       }
     }
-  }, [slug, router]);
+  }, [slug, router, as]);
 
   useEffect(() => {
     const first = window.setTimeout(load, 0);
@@ -61,7 +66,7 @@ export function StaffApp({ params }: { params: Promise<{ slug: string }> }) {
 
   const act: StaffAct = async (path, method, body) => {
     try {
-      await api(`/api/restaurants/${slug}/shift/${path}`, { method, body });
+      await api(`/api/restaurants/${slug}/shift/${path}${as}`, { method, body });
     } finally {
       // Also after a refusal: someone else may have handled it first, and the screen should say so.
       await load();
@@ -83,14 +88,16 @@ export function StaffApp({ params }: { params: Promise<{ slug: string }> }) {
           </span>
         </span>
         <LanguageToggle className="min-h-11 shrink-0" />
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          aria-label={t("signOut")}
-          className="grid size-11 shrink-0 place-items-center rounded-full border border-sand hover:bg-sand/60"
-        >
-          <LogOut className="size-4" />
-        </button>
+        {as ? null : (
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            aria-label={t("signOut")}
+            className="grid size-11 shrink-0 place-items-center rounded-full border border-sand hover:bg-sand/60"
+          >
+            <LogOut className="size-4" />
+          </button>
+        )}
       </header>
       {problem ? (
         <p role="alert" className="flex items-center gap-2 bg-terracotta px-4 py-2.5 text-sm font-semibold text-white">

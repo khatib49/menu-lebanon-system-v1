@@ -1,6 +1,7 @@
 import { addDaysTo, beirutDate, startOfBeirutDay, weekdayOf } from "./beirut";
 import { defaultOptionIds, unitPriceFor } from "./menu";
 import { applyPromotions } from "./promotions";
+import { demoStore, isDemoCopy } from "./demo";
 import { demoOwnerPassword, hashPassword } from "./password";
 import { accessFor, addDaysIso, addPeriod, createDefaultPlans } from "./platform";
 import { createDemoRestaurant, createSampleEntities } from "./seed";
@@ -172,12 +173,13 @@ const reviewComments = [
   "Music was too loud but food was great.",
 ];
 
-/** Generates 30 days of served orders, payments and reviews for demo analytics. */
-function seedHistory(
+/** Generates served orders, payments and reviews of the last `days` days for demo analytics. */
+export function seedHistory(
   store: Store,
   restaurant: Restaurant,
   weights: Record<string, number> = salesWeights,
   comments: string[] = reviewComments,
+  days = 30,
 ): void {
   const random = createRandom(2026);
   const pick = <T,>(list: T[]): T => list[Math.floor(random() * list.length)];
@@ -186,7 +188,7 @@ function seedHistory(
   const splitModes: SplitMode[] = ["full", "full", "full", "equal", "equal", "items", "custom"];
   const now = new Date();
 
-  for (let daysAgo = 30; daysAgo >= 0; daysAgo--) {
+  for (let daysAgo = days; daysAgo >= 0; daysAgo--) {
     const day = addDaysTo(beirutDate(now), -daysAgo);
     const weekend = [5, 6, 0].includes(weekdayOf(day));
     const orderCount = Math.round((weekend ? 34 : 22) + random() * 12);
@@ -422,7 +424,7 @@ function seedSoubras(): Store {
   return store;
 }
 
-function createBill(table: number, guests = 1): Bill {
+export function createBill(table: number, guests = 1): Bill {
   return {
     id: newId("bill"),
     table,
@@ -438,14 +440,22 @@ function createBill(table: number, guests = 1): Bill {
 /**
  * The businesses, keyed by slug. Handing out a business marks it as touched, so lib/persistence.ts knows which
  * ones to check for changes and save; adding or removing one is noticed the same way.
+ *
+ * A visitor's copy of the demo (lib/demo.ts) is found by its name like any business, but is never in this list: it is
+ * not saved, and going through the businesses doesn't meet it.
  */
 export class VenueMap extends Map<string, Store> {
   override get(slug: string): Store | undefined {
     const store = super.get(slug);
     if (store) {
       touch(slug);
+      return store;
     }
-    return store;
+    return demoStore(slug);
+  }
+
+  override has(slug: string): boolean {
+    return super.has(slug) || isDemoCopy(slug);
   }
 
   override set(slug: string, store: Store): this {
@@ -507,7 +517,9 @@ export function getRestaurant(slug: string): Restaurant {
 
 export function getAccess(slug: string, now = new Date()) {
   const store = getStore(slug);
-  return accessFor(store.entity, store.account.subscription, getPlatform().plans, now);
+  const access = accessFor(store.entity, store.account.subscription, getPlatform().plans, now);
+  // Anyone can open a demo copy, so it never spends on the AI.
+  return isDemoCopy(slug) ? { ...access, features: access.features.filter((feature) => !feature.startsWith("ai_")) } : access;
 }
 
 /**
@@ -656,7 +668,7 @@ export function buildOrderLines(restaurant: Restaurant, lines: OrderLineInput[])
 }
 
 /** Validates the requested lines, records them as a kitchen order and adds them to the bill. */
-function createOrder(store: Store, restaurant: Restaurant, bill: Bill, lines: OrderLineInput[]): Order {
+export function createOrder(store: Store, restaurant: Restaurant, bill: Bill, lines: OrderLineInput[]): Order {
   const order = recordOrder(store, restaurant, bill.table, lines);
   addToBill(bill, order, lines.map(readLineGuest));
   return order;

@@ -81,6 +81,21 @@ export function noteOrder(entity: PublicEntity, dishes: Dish[]): void {
   }
 }
 
+/** In a demo copy, a phone that has no order yet gets one from two days ago, so the card has something to show. */
+export function plantSampleUsual(entity: PublicEntity): void {
+  if (rawOrder(entity.slug)) {
+    return;
+  }
+  const lines = rememberedLines(entity, [
+    { itemId: "franchise", quantity: 1, optionIds: [] },
+    { itemId: "chicken-shawarma", quantity: 1, optionIds: ["medium"] },
+    { itemId: "fries-box", quantity: 1, optionIds: [] },
+  ]);
+  if (lines.length) {
+    saveOnPhone(entity.slug, { at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), lines });
+  }
+}
+
 function subscribe(onChange: () => void): () => void {
   window.addEventListener(changed, onChange);
   window.addEventListener("storage", onChange);
