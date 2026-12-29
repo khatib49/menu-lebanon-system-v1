@@ -256,7 +256,7 @@ describe("what staff are refused", () => {
 
   test("a route without a sign-in check is one that guests are meant to use", async () => {
     // A new route fails here until it checks who is asking, or is added on purpose.
-    const forGuests = `auth/admin-login POST, auth/login POST, auth/logout POST, auth/me GET, auth/staff-login POST, discover GET, media/[file] GET,
+    const forGuests = `auth/admin-login POST, auth/login POST, auth/logout POST, auth/me GET, auth/staff-login POST, demo POST, discover GET, media/[file] GET,
       plans GET, signup POST, restaurants/[slug] GET, ab POST, assistant/guest POST, bookings/[code] GET, bookings/[code] DELETE, events GET,
       games/stamp POST, gifts/[code] GET, gifts POST, invites/[code] GET, pickup/[orderId]/arrived POST, pickup/[orderId] GET,
       pickup/[orderId]/whish POST, pickup POST, prescriptions POST, reservations POST, rewards/join POST, rewards/lookup POST, stamps POST,

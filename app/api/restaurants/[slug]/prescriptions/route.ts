@@ -1,4 +1,5 @@
 import { handle, readForm } from "@/lib/api-handler";
+import { refuseInDemo } from "@/lib/demo";
 import { saveMedia } from "@/lib/media";
 import { addPrescription, checkPrescription } from "@/lib/shop";
 import { StoreError } from "@/lib/store";
@@ -7,6 +8,7 @@ import { StoreError } from "@/lib/store";
 export async function POST(request: Request, context: RouteContext<"/api/restaurants/[slug]/prescriptions">) {
   const { slug } = await context.params;
   return handle(async () => {
+    refuseInDemo(slug, "Uploading");
     const form = await readForm(request);
     // Checks the pharmacy, name and phone before the photo is stored.
     const input = checkPrescription(slug, { name: form.get("name"), phone: form.get("phone"), note: form.get("note") });

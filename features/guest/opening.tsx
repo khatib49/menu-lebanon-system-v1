@@ -36,7 +36,7 @@ export function GuestOpening() {
   };
 
   return (
-    <section className="relative isolate flex min-h-svh flex-col overflow-hidden rounded-b-[2.5rem] bg-cedar px-5 pb-6 pt-4 text-white">
+    <section className="relative isolate flex min-h-[calc(100svh-var(--demo-bar,0rem))] flex-col overflow-hidden rounded-b-[2.5rem] bg-cedar px-5 pb-6 pt-4 text-white">
       {brand.cover ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={brand.cover} alt="" className="absolute inset-0 -z-10 size-full object-cover opacity-15" />

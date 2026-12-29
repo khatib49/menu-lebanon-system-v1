@@ -34,6 +34,7 @@ npm run dev                              # http://localhost:3000
 - Guest demo: `/r/beit-beirut/t/3` (tables 3, 5 and 8 start with open bills)
 - Owner dashboard: `/login` → `owner@beitbeirut.demo` / `demo1234`
 - Soubra's (Saida) demo with their real menu: `/soubras`, guest table `/r/soubras/t/2` (tables 2, 4 and 7 start with open bills), owner `owner@soubras.demo` / `demo1234`
+- **Guided demo of everything, as Soubra's: `/demo`** (see "The full demo" below)
 - Super admin: `/admin`
 - Other sample businesses: `najmeh-coffee` (coffee shop, Pro trial), `pharmacie-hamra` (pharmacy, Starter, paid
   monthly; uses "Products" and "Counter"), `furn-el-saha` (bakery, trial ended: menu visible, ordering off). Owners:
@@ -47,6 +48,24 @@ npm run dev                              # http://localhost:3000
 | `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` | Hides the demo accounts on the sign-in page. |
 | `ANTHROPIC_API_KEY` | Turns on the AI assistants, the AI design helper and the menu import. |
 | `NEXT_PUBLIC_SITE_URL` | Public address (e.g. `https://tawla.app`), used for menu link previews. |
+
+## The full demo
+
+`/demo` walks a restaurant owner through every feature that runs today, in Arabic or English: 19 steps through the guest's,
+kitchen's, waiter's and owner's screens. On a computer the guest's phone and the team's screen stand side by side, so an order
+sent on one shows on the other; on a phone each step opens its screen, and the strip at the top leads back to the tour.
+
+- Each visitor gets a **private copy** of Soubra's (`/demo/demo-soubras-<code>`), filled with two months of made-up orders,
+  guests, staff and bookings (`lib/seed-demo.ts`). Whoever has the link can open all four sides of it without signing in.
+  This opens nothing else: `requireOwner` and `requireStaff` skip the sign-in only for a link name that this server signed.
+- Copies live **in memory only** (`lib/demo.ts`). They are never saved to the database, never on Discover or in the admin's
+  list, and don't touch the `/soubras` page. **Start over** makes a new one. A copy unused for 6 hours is dropped, and after a
+  restart its link opens again from the sample data. At most 40 at a time, and 30 new ones an hour from one address.
+- Every Soubra's screen says **Tawla demo · sample data**. Phone numbers are from the range kept for fiction, and links to
+  WhatsApp and Google show what would open instead of opening it (`features/demo/outside.tsx`).
+- Left out: what needs the AI key (both assistants, menu import), uploads, and what a burger restaurant has no use for
+  (prescriptions, barcodes, arguileh coal). Card, Apple Pay, Google Pay and OMT stay simulated, as everywhere in Tawla.
+- Links that start with `demo-`, and `demo` itself, can't be used by a real business.
 
 ## Platform: businesses, trials, subscriptions and plans
 
@@ -255,7 +274,7 @@ it can claim one loyalty stamp per order.
 
 ## Tests
 
-The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules, `tests/whatsapp.test.mjs` for WhatsApp ordering, `tests/usual.test.mjs` for "Your usual", `tests/insights.test.mjs` for the insights page, `tests/staff.test.mjs` for staff logins and what they are refused, `tests/wifi.test.mjs` for the guest Wi-Fi) drive a running server through ordering, the kitchen, every way to pay,
+The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules, `tests/demo.test.mjs` for the full demo, `tests/whatsapp.test.mjs` for WhatsApp ordering, `tests/usual.test.mjs` for "Your usual", `tests/insights.test.mjs` for the insights page, `tests/staff.test.mjs` for staff logins and what they are refused, `tests/wifi.test.mjs` for the guest Wi-Fi) drive a running server through ordering, the kitchen, every way to pay,
 reward codes, table service, uploads, the AI endpoints and every page. Without `DATABASE_URL` data is kept in memory, so test a fresh server:
 
 ```bash

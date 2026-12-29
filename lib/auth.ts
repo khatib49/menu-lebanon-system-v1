@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { isDemoCopy } from "./demo";
 import { generatePassword, hashPassword, verifyPassword } from "./password";
 import { getPlatform, getStore, requireFeature, StoreError } from "./store";
 import { findByUsername, readCode, readUsername, staffRole } from "./staff-login";
@@ -107,8 +108,14 @@ function readStaffSession(parts: string[]): StaffSession | null {
   return { role: "staff", slug, staffId, staffRole: staffRole(member), name: member.name };
 }
 
-/** The owner of this business, or the super admin. Staff never pass: what they may do is under `/shift` (`requireStaff`). */
+/**
+ * The owner of this business, or the super admin. Staff never pass: what they may do is under `/shift` (`requireStaff`).
+ * A visitor's demo copy is open to whoever has its link (see lib/demo.ts).
+ */
 export function requireOwner(request: Request, slug: string): Session {
+  if (isDemoCopy(slug)) {
+    return { role: "owner", slug };
+  }
   const session = getSession(request);
   if (!session) {
     throw new StoreError("Sign in to continue", 401);
@@ -119,9 +126,14 @@ export function requireOwner(request: Request, slug: string): Session {
   throw new StoreError(session.role === "owner" ? "You can only manage your own business" : "Only the owner can do this", 403);
 }
 
-/** A signed-in waiter or kitchen login of this business. */
+/** A signed-in waiter or kitchen login of this business. In a demo copy, `?as=waiter` or `?as=kitchen` is enough. */
 export function requireStaff(request: Request, slug: string): StaffSession {
   const session = getSession(request);
+  const role = isDemoCopy(slug) ? new URL(request.url).searchParams.get("as") : null;
+  const member = role ? getStore(slug).staff.find((candidate) => staffRole(candidate) === role) : undefined;
+  if (member) {
+    return { role: "staff", slug, staffId: member.id, staffRole: staffRole(member), name: member.name };
+  }
   if (!session) {
     throw new StoreError("Sign in to continue", 401);
   }

@@ -1,0 +1,30 @@
+/** Strings for the full demo: the strip on its screens, the start page and the frame of the tour. Its steps are in features/demo/steps.ts. */
+export const demoDictionary = {
+  demoStrip: { ar: "عرض من طاولة · بيانات تجريبية", en: "Tawla demo · sample data" },
+  demoTour: { ar: "الجولة", en: "Tour" },
+  demoTitle: { ar: "جرّب طاولة متل ما هي، بمنيو سوبرا", en: "Try all of Tawla, with Soubra's menu" },
+  demoIntro: {
+    ar: "نسخة إلك لحالك: اطلب كزبون، وشوف الطلب عند المطبخ والجرسون وصاحب المحل. ما في شي حقيقي بينطلب أو بينحسم.",
+    en: "This copy is yours alone: order as a guest, then see it reach the kitchen, the waiter and the owner. Nothing is really ordered or charged.",
+  },
+  demoSource: {
+    ar: "تصميم طاولة للعرض. المنيو والصور من صفحات سوبرا العامة، والباقي كلو تجريبي: الزباين، الأرقام، التعليقات، العروض ومعلومات الحساسية. المجسّمات ثلاثية الأبعاد لأطباق شبيهة.",
+    en: "Made by Tawla as an example. The menu and photos are from Soubra's public pages. Everything else is made up: guests, figures, comments, offers and allergy information. The 3D models are scans of similar dishes.",
+  },
+  demoPreparing: { ar: "عم نجهّز نسختك…", en: "Getting your copy ready…" },
+  demoStart: { ar: "ابدأ من جديد", en: "Start again" },
+  demoStartHint: { ar: "بترجع نسخة جديدة نضيفة، والقديمة بتضيع.", en: "You get a fresh copy; what you did in this one is gone." },
+  demoGone: { ar: "هالرابط مش شغّال. ابدأ نسخة جديدة.", en: "This link doesn't work. Start a new copy." },
+  demoOpen: { ar: "افتح", en: "Open" },
+  demoGuestPhone: { ar: "تلفون الزبون", en: "The guest's phone" },
+  demoTeamScreen: { ar: "شاشة الفريق", en: "The team's screen" },
+  demoOwner: { ar: "صاحب المحل", en: "Owner" },
+  demoScan: { ar: "امسح لتفتح طاولة {table} على تلفونك", en: "Scan to open table {table} on your phone" },
+  demoWhatsappTurnOn: { ar: "شغّل الطلب على واتساب", en: "Turn WhatsApp orders on" },
+  demoWhatsappTurnOff: { ar: "رجّع الطلب عالمطبخ", en: "Send orders to the kitchen again" },
+  demoOutsideWhatsapp: { ar: "هون بيفتح واتساب", en: "WhatsApp opens here" },
+  demoOutsideWhatsappHint: { ar: "بالعرض ما منبعت شي. هيدي الرسالة يلي بتكون جاهزة:", en: "The demo sends nothing. This is the message that would be ready to send:" },
+  demoOutsideWhatsappEmpty: { ar: "بالعرض ما منبعت شي. بيفتح محادثة مع المحل.", en: "The demo sends nothing. It would open a chat with the business." },
+  demoOutsideGoogle: { ar: "هون بتفتح صفحة Google", en: "Google opens here" },
+  demoOutsideGoogleHint: { ar: "بتفتح صفحة تقييمات المحل يلي حطها صاحبو. بالعرض ما منفتحها.", en: "The review page the owner set would open. The demo doesn't open it." },
+};

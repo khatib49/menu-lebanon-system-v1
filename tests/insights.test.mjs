@@ -17,7 +17,7 @@ process.env.TZ = "UTC";
 
 const folder = await mkdtemp(join(tmpdir(), "tawla-insights-"));
 after(() => rm(folder, { recursive: true, force: true }));
-for (const name of ["beirut", "menu", "insights", "analytics", "dish-views"]) {
+for (const name of ["beirut", "menu", "insights", "analytics", "demo-slug", "dish-views"]) {
   const source = await readFile(new URL(`../lib/${name}.ts`, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
   await writeFile(join(folder, `${name}.mjs`), outputText.replace(/from "\.\/([\w-]+)"/g, 'from "./$1.mjs"'));

@@ -7,6 +7,7 @@ import { CalendarDays, ChartColumn, ChefHat, CreditCard, Inbox, LayoutDashboard,
 import { useLocale } from "@/components/locale-provider";
 import { LanguageToggle, Logo, Spinner, cn } from "@/components/ui";
 import { ApiError, api } from "@/lib/api-client";
+import { isDemoSlug } from "@/lib/demo-slug";
 import { fill } from "@/lib/i18n";
 import type { FeatureKey } from "@/lib/types";
 import { useSignOut } from "@/features/auth/login-screen";
@@ -78,7 +79,9 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
   const base = `/dashboard/${slug}`;
   const newOrders = data?.orders.filter((order) => order.status === "new").length ?? 0;
   const features = data?.restaurant.access.features ?? [];
-  const links: Array<{ href: string; label: string; icon: typeof ChefHat; badge: number; feature?: FeatureKey }> = [
+  // A visitor's demo has no sign-in to end, and no AI.
+  const demo = isDemoSlug(slug);
+  const allLinks: Array<{ href: string; label: string; icon: typeof ChefHat; badge: number; feature?: FeatureKey }> = [
     { href: base, label: t("overview"), icon: LayoutDashboard, badge: 0 },
     { href: `${base}/orders`, label: t("orders"), icon: ChefHat, badge: newOrders + (data?.stats.whishToConfirm ?? 0), feature: "ordering" },
     { href: `${base}/inbox`, label: t("inboxTitle"), icon: Inbox, badge: data?.stats.inbox ?? 0 },
@@ -93,6 +96,7 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
     { href: `${base}/tables`, label: t("tablesAndQr"), icon: QrCode, badge: 0 },
     { href: `${base}/plan`, label: t("planAndSettings"), icon: CreditCard, badge: 0 },
   ];
+  const links = demo ? allLinks.filter((link) => link.feature !== "ai_business_assistant") : allLinks;
 
   // The menu import is a page under the menu: its link stays highlighted.
   const isCurrent = (href: string) => pathname === href || (href !== base && pathname.startsWith(`${href}/`));
@@ -106,7 +110,7 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
           </Link>
           <div className="flex items-center gap-2 lg:hidden">
             <LanguageToggle />
-            <SignOutButton onClick={() => void signOut()} />
+            {demo ? null : <SignOutButton onClick={() => void signOut()} />}
           </div>
         </div>
         {data ? (
@@ -146,7 +150,7 @@ export function DashboardShell({ params, children }: { params: Promise<{ slug: s
         </nav>
         <div className="mt-auto hidden items-center gap-2 lg:flex">
           <LanguageToggle />
-          <SignOutButton onClick={() => void signOut()} />
+          {demo ? null : <SignOutButton onClick={() => void signOut()} />}
         </div>
       </aside>
       <main className="min-w-0 flex-1 p-4 lg:p-8">

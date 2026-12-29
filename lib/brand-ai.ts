@@ -3,6 +3,7 @@ import path from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
 import { readColor } from "./catalog";
 import { askClaude } from "./claude";
+import { isDemoSlug } from "./demo-slug";
 import { contrast, darkenForWhiteText, mix, paletteFromColors } from "./color";
 import { readMedia } from "./media";
 import { businessTypes } from "./platform";
@@ -138,6 +139,9 @@ export async function suggestBrand(slug: string, body: Record<string, unknown>):
   const locale: Locale = body.locale === "en" ? "en" : "ar";
   const colors = readColors(body.colors);
   const fallback = fallbackSuggestion(entity.type, colors, locale);
+  if (isDemoSlug(slug)) {
+    return fallback;
+  }
   const logoUrl = typeof body.logo === "string" ? body.logo : entity.brand.logo;
   const logo = logoUrl ? await loadLogo(logoUrl) : null;
 

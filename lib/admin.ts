@@ -1,3 +1,4 @@
+import { DEMO_PREFIX } from "./demo-slug";
 import { generatePassword, hashPassword } from "./password";
 import { accessFor, addDaysIso, addPeriod, businessTypeKeys, businessTypes, featureKeys, newReferralCode, slugify } from "./platform";
 import { buildEntity } from "./seed";
@@ -57,7 +58,7 @@ export type AdminOverview = {
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Top-level pages: a business's public link (tawla.app/<slug>) cannot take their names. */
-const reservedSlugs = ["admin", "login", "api", "dashboard", "staff", "discover", "signup", "wallet", "play", "menu", "help", "about", "terms", "privacy"];
+const reservedSlugs = ["admin", "demo", "login", "api", "dashboard", "staff", "discover", "signup", "wallet", "play", "menu", "help", "about", "terms", "privacy"];
 
 function summarize(store: Store, plans: Plan[], now: Date): EntitySummary {
   const since = now.getTime() - 30 * DAY;
@@ -190,7 +191,7 @@ export function createEntity(
   if (slug.length < 3) {
     throw new StoreError("The link name needs at least 3 letters or numbers");
   }
-  if (getPlatform().venues.has(slug) || reservedSlugs.includes(slug)) {
+  if (getPlatform().venues.has(slug) || reservedSlugs.includes(slug) || slug.startsWith(DEMO_PREFIX)) {
     throw new StoreError("This link name is taken");
   }
   const plan = readPlan(body.planId);

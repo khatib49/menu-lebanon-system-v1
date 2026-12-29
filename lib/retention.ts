@@ -1,3 +1,4 @@
+import { isDemoSlug } from "./demo-slug";
 import { DEMO_SLUG } from "./seed";
 import {
   addDays,
@@ -523,19 +524,27 @@ const sampleNames = [
 ];
 
 /**
+ * Phone numbers of the demo copies' sample guests: +1 202 555 0100 to 0199 are set aside for fiction, so no phone rings.
+ */
+export const fictionalPhone = (index: number): string => `+1202555${String(100 + index).padStart(4, "0")}`;
+
+/**
  * Sample members so the Customers page has history: codes used, extended, expired and
  * still open, birthdays around today and friends invited. Fixed demo codes:
- * HUMMUS (free appetizer), FRIEND (20% friend discount), KNEFEH (birthday dessert).
+ * HUMMUS (free appetizer), FRIEND (20% friend discount), KNEFEH (birthday dessert);
+ * in the demo copies of Soubra's they are WELCOME, FRIEND and BIRTHDAY.
  */
-function seedCustomers(store: Store, restaurant: Restaurant, now: Date): void {
+export function seedCustomers(store: Store, restaurant: Restaurant, now: Date): void {
   if (store.customersSeeded) {
     return;
   }
   store.customersSeeded = true;
   // Only the demo restaurant comes with sample members; new businesses start empty.
-  if (restaurant.slug !== DEMO_SLUG) {
+  const copy = isDemoSlug(restaurant.slug);
+  if (restaurant.slug !== DEMO_SLUG && !copy) {
     return;
   }
+  const codes = copy ? { welcome: "WELCOME", birthday: "BIRTHDAY" } : { welcome: "HUMMUS", birthday: "KNEFEH" };
   const random = createRandom(961);
   const { validDays, extensionDays } = restaurant.rewards;
 
@@ -546,7 +555,7 @@ function seedCustomers(store: Store, restaurant: Restaurant, now: Date): void {
     const customer: Customer = {
       id: newId("cus"),
       name,
-      phone: `+96170000${String(101 + index)}`,
+      phone: copy ? fictionalPhone(index + 1) : `+96170000${String(101 + index)}`,
       locale: arabic ? "ar" : random() < 0.4 ? "ar" : "en",
       marketingConsent: true,
       inviteCode: uniqueCode(store, random),
@@ -561,7 +570,7 @@ function seedCustomers(store: Store, restaurant: Restaurant, now: Date): void {
 
     const validFrom = startOfDay(addDays(joinedAt, 1));
     const expiresAt = endOfDay(addDays(joinedAt, validDays));
-    const voucher = issueVoucher(store, customer, "welcome", validFrom, expiresAt, joinedAt, index === 0 ? "HUMMUS" : undefined);
+    const voucher = issueVoucher(store, customer, "welcome", validFrom, expiresAt, joinedAt, index === 0 ? codes.welcome : undefined);
     queueMessage(store, restaurant, customer, "welcome", voucher, joinedAt, "sent");
 
     if (index === 0) {
@@ -606,7 +615,7 @@ function seedCustomers(store: Store, restaurant: Restaurant, now: Date): void {
   // Karim's birthday is today and he is at table 8.
   karim.birthday = { month: now.getMonth() + 1, day: now.getDate() };
   const window = birthdayWindow(restaurant, karim.birthday, now);
-  const knefeh = issueVoucher(store, karim, "birthday", window.from, window.until, window.from, "KNEFEH");
+  const knefeh = issueVoucher(store, karim, "birthday", window.from, window.until, window.from, codes.birthday);
   queueMessage(store, restaurant, karim, "birthday", knefeh, window.from, "sent");
   store.tablePeople.set(billKey(restaurant.slug, 8), [
     { customerId: karim.id, name: karim.name, birthdaySoon: true },

@@ -296,11 +296,12 @@ export const soubrasSalesWeights: Record<string, number> = {
   water: 4,
 };
 
+/** Marked as samples: nobody wrote them, and they must not read as reviews of the real restaurant. */
 export const soubrasReviewComments = [
-  "Best burgers in Saida!",
-  "الشاورما بتجنن",
-  "Ordered from the table, food came fast.",
-  "الفرنشايز أطيب برغر",
-  "Fries were a bit cold today.",
-  "Honey Bunny is a must.",
+  "Sample comment: ordered from the table, food came fast.",
+  "تعليق تجريبي: خدمة سريعة ودفع سهل",
+  "Sample comment: we split the bill in a minute.",
+  "تعليق تجريبي: الطلب وصل سخن",
+  "Sample comment: the fries were a bit cold today.",
+  "Sample comment: will come back.",
 ];
