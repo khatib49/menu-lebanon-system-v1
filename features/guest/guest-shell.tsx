@@ -11,6 +11,7 @@ import { brandStyle } from "@/lib/brand-style";
 import type { Brand, LocalizedText, PublicEntity } from "@/lib/types";
 import { GuestProvider } from "./guest-context";
 import { OfflineSupport } from "./offline";
+import { WifiProvider } from "./wifi";
 
 export function GuestShell({
   params,
@@ -68,7 +69,7 @@ export function GuestShell({
       ) : shown ? (
         <GuestProvider slug={slug} table={tableNumber} restaurant={shown} preview={preview}>
           {preview ? null : <OfflineSupport />}
-          {children}
+          <WifiProvider>{children}</WifiProvider>
         </GuestProvider>
       ) : (
         <Spinner />

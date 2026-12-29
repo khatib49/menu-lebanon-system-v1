@@ -47,9 +47,9 @@ function useSendRequest(onSent: () => void) {
 
 /**
  * One tap calls the waiter. `floating` is the round button that stays at the bottom of the menu while
- * the guest scrolls, so the waiter is always one tap away.
+ * the guest scrolls, so the waiter is always one tap away. `short` leaves room for another button next to it.
  */
-export function CallWaiterButton({ floating = false }: { floating?: boolean }) {
+export function CallWaiterButton({ floating = false, short = false }: { floating?: boolean; short?: boolean }) {
   const { t } = useLocale();
   const [called, setCalled] = useState(false);
   const { send, busy } = useSendRequest(() => setCalled(true));
@@ -91,7 +91,7 @@ export function CallWaiterButton({ floating = false }: { floating?: boolean }) {
       )}
     >
       {called ? <Check className="size-4" /> : <BellRing className="size-4" />}
-      <span className="hidden min-[380px]:inline">{called ? t("waiterComing") : t("callWaiter")}</span>
+      <span className="hidden whitespace-nowrap min-[380px]:inline">{called ? t(short ? "waiterOnWay" : "waiterComing") : t(short ? "waiterShort" : "callWaiter")}</span>
     </button>
   );
 }

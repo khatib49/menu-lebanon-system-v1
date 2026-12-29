@@ -13,6 +13,7 @@ import {
 import { askClaude } from "./claude";
 import { getBill, getHistory, getRestaurant, getTableOrders, requireFeature, StoreError } from "./store";
 import type { Locale } from "./types";
+import { wifiIsOn } from "./wifi";
 
 function readLocale(value: unknown): Locale {
   return value === "en" ? "en" : "ar";
@@ -79,7 +80,7 @@ export async function answerGuest(slug: string, table: number, body: Record<stri
   }
 
   const text = await askClaude({
-    system: buildGuestSystemPrompt(restaurant, locale),
+    system: buildGuestSystemPrompt(restaurant, locale, wifiIsOn(slug)),
     messages,
     effort: "low",
     schema: guestReplySchema,

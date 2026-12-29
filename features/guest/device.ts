@@ -42,6 +42,12 @@ export const guestName = {
   set: (name: string) => write("tawla:name", name.trim().slice(0, 30)),
 };
 
+/** The number they typed last, so they type it once. Only on this phone. */
+export const guestPhone = {
+  get: (): string => read("tawla:phone", ""),
+  set: (phone: string) => write("tawla:phone", phone.trim().slice(0, 30)),
+};
+
 export const avoidList = {
   get: (): Allergen[] => read("tawla:avoid", []),
   set: (list: Allergen[]) => write("tawla:avoid", list),

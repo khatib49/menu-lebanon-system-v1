@@ -23,7 +23,8 @@ export function normalizeCode(code: string): string {
  * Returns null when it does not look like a phone number.
  */
 export function normalizePhone(input: string): string | null {
-  const trimmed = input.trim();
+  // Arabic keyboards can type ٧٠١٢٣٤٥٦.
+  const trimmed = input.trim().replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660));
   const digits = trimmed.replace(/\D/g, "");
   if (trimmed.startsWith("+") || trimmed.startsWith("00")) {
     const international = trimmed.startsWith("00") ? digits.slice(2) : digits;

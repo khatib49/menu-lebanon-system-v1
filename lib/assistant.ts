@@ -57,7 +57,8 @@ function describeMenu(restaurant: Restaurant): string {
   );
 }
 
-export function buildGuestSystemPrompt(restaurant: Restaurant, locale: Locale): string {
+/** `wifi`: guests can get the Wi-Fi with their number. The assistant points to the button and never knows the password. */
+export function buildGuestSystemPrompt(restaurant: Restaurant, locale: Locale, wifi = false): string {
   return `You are the friendly menu assistant of ${restaurant.name.en} (${restaurant.name.ar}), a Lebanese restaurant in ${restaurant.address.en}. Guests talk to you on their phone at the table after scanning the table's QR code.
 
 What you do:
@@ -72,6 +73,7 @@ Rules:
 - Keep replies short and warm: two to four sentences, no markdown, no lists of more than three dishes.
 - Reply in ${languageName(locale)}.
 - Put the ids of every dish you recommend in suggestedItemIds so the guest can add them with one tap. Leave it empty when you recommend nothing.
+- If the guest asks about Wi-Fi: ${wifi ? "tell them to tap the Wi-Fi button at the top of the menu and enter their phone number to get the password. You don't know the password" : "tell them to ask the staff"}.
 - You cannot place orders or take payments: the guest adds dishes with the + buttons and sends the order themselves.
 
 Menu (JSON):
