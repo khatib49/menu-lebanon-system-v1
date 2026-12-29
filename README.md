@@ -59,7 +59,7 @@ sent on one shows on the other; on a phone each step opens its screen, and the s
   guests, staff and bookings (`lib/seed-demo.ts`). Whoever has the link can open all four sides of it without signing in.
   This opens nothing else: `requireOwner` and `requireStaff` skip the sign-in only for a link name that this server signed.
 - Copies live **in memory only** (`lib/demo.ts`). They are never saved to the database, never on Discover or in the admin's
-  list, and don't touch the `/soubras` page. **Start over** makes a new one. A copy unused for 6 hours is dropped, and after a
+  list, and don't touch the `/soubras` page. **Start again** makes a new one. A copy unused for 6 hours is dropped, and after a
   restart its link opens again from the sample data. At most 40 at a time, and 30 new ones an hour from one address.
 - Every Soubra's screen says **Tawla demo · sample data**. Phone numbers are from the range kept for fiction, and links to
   WhatsApp and Google show what would open instead of opening it (`features/demo/outside.tsx`).
