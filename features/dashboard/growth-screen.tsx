@@ -11,6 +11,7 @@ import { useDashboard } from "./dashboard-shell";
 import { BilingualInput, Dialog, ErrorNote, Field, ImageField, Switch, inputClass } from "./form-kit";
 import { MenuLinkCard } from "./menu-link-card";
 import { TakeawaySettingsCard } from "./takeaway-settings";
+import { WifiSettingsCard } from "./wifi-settings";
 
 const dayKeys = ["daySun", "dayMon", "dayTue", "dayWed", "dayThu", "dayFri", "daySat"] as const;
 
@@ -50,6 +51,7 @@ export function GrowthScreen() {
         <>
           <MenuLinkCard />
           <TakeawaySettingsCard />
+          <WifiSettingsCard />
           {has("promotions") ? <Promotions growth={growth} onChange={load} /> : <Locked title={t("promotionsTitle")} />}
           <VenueServices />
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

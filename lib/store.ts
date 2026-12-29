@@ -46,6 +46,8 @@ import type {
   TablePerson,
   Voucher,
   WhishToConfirm,
+  WifiGuest,
+  WifiSettings,
 } from "./types";
 
 /**
@@ -90,6 +92,8 @@ export type Store = {
   menuImport?: { current?: MenuImport; startedAt: string[] };
   /** How often guests opened each dish (see lib/dish-views.ts). Missing until the first one is saved. */
   dishViews?: DishViews;
+  /** Guest Wi-Fi and the numbers left for it (see lib/wifi.ts). Missing until the owner saves it. Never sent with `entity`. */
+  wifi?: { settings: WifiSettings; guests: WifiGuest[] };
 };
 
 export class StoreError extends Error {

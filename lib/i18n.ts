@@ -6,6 +6,7 @@ import { openingDictionary } from "./i18n-opening";
 import { staffDictionary } from "./i18n-staff";
 import { uxDictionary } from "./i18n-ux";
 import { platformDictionary } from "./i18n-platform";
+import { wifiDictionary } from "./i18n-wifi";
 import type { Locale } from "./types";
 
 const dictionary = {
@@ -17,6 +18,7 @@ const dictionary = {
   ...staffDictionary,
   ...uxDictionary,
   ...openingDictionary,
+  ...wifiDictionary,
   appName: { ar: "طاولة", en: "Tawla" },
   table: { ar: "طاولة", en: "Table" },
   viewMenu: { ar: "تصفّح المنيو", en: "View the menu" },

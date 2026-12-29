@@ -39,6 +39,7 @@ import { RewardsOfferPopup } from "./rewards";
 import { TableUsual } from "./usual";
 import { noteOrder } from "./usual-memory";
 import { CallWaiterButton } from "./service";
+import { WifiButton } from "./wifi";
 import { checkDishes, useOrderVenue, useWhatsappHandover, WhatsappSendButton, WhatsappSentPanel } from "./whatsapp-order";
 import { whatsappOrdering } from "@/lib/whatsapp-order";
 
@@ -334,6 +335,7 @@ function MenuHero() {
           {pick(words.spot)} {table}
         </span>
         <span className="flex-1" />
+        <WifiButton />
         <LanguageToggle onDark />
       </div>
       <div className="relative flex items-end gap-3 px-5 pb-12 pt-16">
@@ -500,7 +502,8 @@ export function CategoryScreen({ params }: { params: Promise<{ category: string 
         <div className="flex items-center gap-2 px-4 pt-4">
           <BackLink href={`${basePath}/menu`} />
           <span className="flex-1" />
-            <LanguageToggle onDark />
+          <WifiButton />
+          <LanguageToggle onDark />
         </div>
         <div className="px-5 pb-6 pt-14">
           <h1 className="font-display text-3xl font-bold">{pick(category.name)}</h1>

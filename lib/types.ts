@@ -324,7 +324,11 @@ export type StampCardSettings = {
 export type Entity = Restaurant;
 
 /** The business as guests and owners receive it: its current access, without private platform data. */
-export type PublicEntity = Restaurant & { access: EntityAccess };
+export type PublicEntity = Restaurant & {
+  access: EntityAccess;
+  /** Guests can get the Wi-Fi with their number. The network and its password come only from the sign-in (see lib/wifi.ts). */
+  wifi?: boolean;
+};
 
 /** What the platform keeps about a business, besides its menu: owner and subscription. Super admin only. */
 export type EntityAccount = {
@@ -669,6 +673,38 @@ export type CustomersData = {
     birthdaysThisWeek: number;
     pendingMessages: number;
   };
+};
+
+/** The owner's guest Wi-Fi. Private: never part of `PublicEntity`. */
+export type WifiSettings = {
+  enabled: boolean;
+  network: string;
+  /** Empty for a network without one. */
+  password: string;
+};
+
+/** A number left to get the Wi-Fi. Not a rewards member, and not checked with a code. */
+export type WifiGuest = {
+  id: string;
+  /** International format, e.g. +96170123456. */
+  phone: string;
+  locale: Locale;
+  /** Table of the last visit. */
+  table: number;
+  visits: number;
+  firstAt: string;
+  lastAt: string;
+  /** When they agreed to receive offers. Missing: they only wanted the Wi-Fi. */
+  offersAt?: string;
+};
+
+/** How a guest gets online once they gave their number. */
+export type WifiAccess = { kind: "password"; network: string; password: string };
+
+export type WifiData = {
+  settings: WifiSettings;
+  /** `name`: the rewards member with the same number. */
+  guests: Array<WifiGuest & { name?: string }>;
 };
 
 export type ServiceRequestType = "waiter" | "bill" | "cake" | "coal";

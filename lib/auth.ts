@@ -160,7 +160,8 @@ function throttle(key: string, failed: boolean | null, limit = 5, minutes = 5): 
   attempts.set(key, { count, until: count >= limit ? now + minutes * 60 * 1000 : 0 });
 }
 
-function clientKey(request: Request): string {
+/** The address a request comes from, for limits on tries. */
+export function clientKey(request: Request): string {
   return request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
 }
 

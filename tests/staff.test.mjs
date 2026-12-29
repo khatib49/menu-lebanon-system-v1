@@ -264,7 +264,7 @@ describe("what staff are refused", () => {
       tables/[table]/bill/pending/[id] POST, tables/[table]/bill GET, tables/[table]/cart GET, tables/[table]/cart POST, tables/[table]/cart DELETE,
       tables/[table]/cart/send POST, tables/[table]/orders GET, tables/[table]/orders POST, tables/[table]/requests GET,
       tables/[table]/requests POST, tables/[table]/reviews POST, tables/[table]/vouchers POST, tables/[table]/waiter GET, usual GET, usual POST,
-      usual PUT, usual DELETE, views POST`.split(",").map((entry) => entry.trim());
+      usual PUT, usual DELETE, views POST, wifi/join POST`.split(",").map((entry) => entry.trim());
     const open = (await handlers())
       .filter(({ body }) => !/require(Owner|Super|Staff)\(/.test(body))
       .map(({ path, method }) => `${path.replace(/^restaurants\/\[slug\]\//, "")} ${method}`);

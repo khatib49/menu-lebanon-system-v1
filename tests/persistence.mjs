@@ -170,6 +170,9 @@ describe("data saved in Postgres", () => {
     saved.staffId = member.id;
     saved.staffLogin = (await call(`${api}/staff/${member.id}/login`, { method: "POST", cookie })).data;
 
+    await call(`${api}/wifi`, { method: "PATCH", body: { enabled: true, network: "Beit Beirut Guests", password: "zaatar1234" }, cookie });
+    await call(`${api}/wifi/join`, { method: "POST", body: { phone: "03 123 456", table: 4, offers: true } });
+
     await crashServer();
   });
 
@@ -205,6 +208,10 @@ describe("data saved in Postgres", () => {
 
     await signIn("/api/auth/login", { email: saved.email, password: "long enough" });
     await call(`${base}/api/restaurants/${saved.newSlug}`);
+
+    const wifi = (await call(`${api}/wifi`, { cookie: await owner() })).data;
+    assert.deepEqual(wifi.settings, { enabled: true, network: "Beit Beirut Guests", password: "zaatar1234" });
+    assert.deepEqual(wifi.guests.map(({ phone, offersAt }) => [phone, Boolean(offersAt)]), [["+9613123456", true]]);
   });
 
   test("a staff login survives, and staff saved before logins existed are waiters who can be given one", async () => {

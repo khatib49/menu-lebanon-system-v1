@@ -12,6 +12,7 @@ import { recommendedItems, showcaseItems, signatureItem } from "@/lib/showcase";
 import type { MenuItem } from "@/lib/types";
 import { useGuest } from "./guest-context";
 import { CallWaiterButton } from "./service";
+import { WifiButton } from "./wifi";
 
 /** Where a dish opens: its sheet on the menu (sizes, 3D, add to order). */
 const dishHref = (basePath: string, item: MenuItem) => `${basePath}/menu?item=${encodeURIComponent(item.id)}`;
@@ -43,11 +44,12 @@ export function GuestOpening() {
       <div aria-hidden className="pointer-events-none absolute start-1/2 top-1/3 -z-10 size-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gold/25 blur-3xl rtl:translate-x-1/2" />
 
       <div className="flex items-center justify-between gap-2">
-        <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium">
+        <span className="whitespace-nowrap rounded-full bg-white/15 px-3 py-1 text-xs font-medium">
           {pick(words.spot)} {table}
         </span>
         <div className="flex items-center gap-2">
-          {has("table_service") ? <CallWaiterButton /> : null}
+          <WifiButton />
+          {has("table_service") ? <CallWaiterButton short={restaurant.wifi} /> : null}
           <LanguageToggle onDark />
         </div>
       </div>

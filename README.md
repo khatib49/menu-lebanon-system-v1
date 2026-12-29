@@ -210,6 +210,18 @@ Opened dishes (`lib/dish-views.ts`) are a number per dish and day, kept for 13 w
 visit and sends only the dish; the list of what it opened stays on the phone. People signed in to a dashboard don't count.
 Views wait in memory and are saved together at most every 5 minutes, so a restart or deploy can lose the last few minutes.
 
+**Guest Wi-Fi** (every plan, off until the owner fills it in). On **Growth → Guest Wi-Fi** the owner enters the network's
+name and password and turns it on. Guests then see a Wi-Fi button at the top of the table's home, menu and category
+screens: they enter their number and get the network name, the password with a copy button, and the steps. Any router
+works, because a web page can't join a network for them: they still do it in the phone's settings.
+
+- The number is not checked with a code. It goes on the owner's list on the same card, apart from the rewards members.
+  Offers are a separate, unticked box, and leaving a number sends no message.
+- The password is kept outside the business's public data: only `POST .../wifi/join` hands it to a guest, with a valid
+  number and table, up to 60 times in 10 minutes from one address. Anyone who has the table's link can do the same, so
+  it should be the password of a guests' network.
+- `lib/wifi.ts` says where a sign-in on the router itself (a captive portal) and a code would fit.
+
 **Staff logins** (every plan with ordering). On the **Staff** page the owner adds someone as *waiter* or *kitchen* and taps
 **Give a login**: a sign-in name and an 8-digit code, shown once, to copy or send on WhatsApp with the link
 (`/login/<business>`). No email address is needed. They land on `/staff/<business>`:
@@ -243,7 +255,7 @@ it can claim one loyalty stamp per order.
 
 ## Tests
 
-The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules, `tests/whatsapp.test.mjs` for WhatsApp ordering, `tests/usual.test.mjs` for "Your usual", `tests/insights.test.mjs` for the insights page, `tests/staff.test.mjs` for staff logins and what they are refused) drive a running server through ordering, the kitchen, every way to pay,
+The API tests (`tests/api.test.mjs`, `tests/ideas.test.mjs` for the extras above and `tests/link.test.mjs` for the menu link, Whish and games, `tests/takeaway.test.mjs` for takeaway choices and rules, `tests/whatsapp.test.mjs` for WhatsApp ordering, `tests/usual.test.mjs` for "Your usual", `tests/insights.test.mjs` for the insights page, `tests/staff.test.mjs` for staff logins and what they are refused, `tests/wifi.test.mjs` for the guest Wi-Fi) drive a running server through ordering, the kitchen, every way to pay,
 reward codes, table service, uploads, the AI endpoints and every page. Without `DATABASE_URL` data is kept in memory, so test a fresh server:
 
 ```bash
